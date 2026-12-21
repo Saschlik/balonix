@@ -1,0 +1,54 @@
+// Niri Transparency & Blur (Design Mode - Enabled)
+// Toggled by balo-engine display
+
+window-rule {
+    match is-active=false
+    opacity 0.93
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+window-rule {
+    match app-id="^(zen|app\\.zen_browser\\.zen|firefox|google-chrome|google-chrome-unstable)$"
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+layer-rule {
+    match namespace="^astal-bar-.*$"
+    geometry-corner-radius 18
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+layer-rule {
+    match namespace="^astal-notifications-.*$"
+    geometry-corner-radius 18
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+layer-rule {
+    match namespace="^astal-(launcher|settings|agent)$"
+    geometry-corner-radius 20
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+layer-rule {
+    match namespace="^astal-radial-menu.*$"
+    background-effect {
+        blur true
+        xray false
+    }
+}

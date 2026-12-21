@@ -1,0 +1,296 @@
+/*
+ * BalonixOS Onboarding — Zero-Border Material 3 Design System (GTK4 CSS)
+ * Strikt keine Borders/Outlines, keine statischen Hex-Codes, Radius <= 18px (G11).
+ */
+
+@define-color c_surface         @m3_surface_dim;
+@define-color c_card            @m3_surface_container_low;
+@define-color c_card_raised     @m3_surface_container;
+@define-color c_control         @m3_surface_container_high;
+@define-color c_hover           @m3_surface_container_highest;
+@define-color c_primary         @m3_primary;
+@define-color c_on_primary      @m3_on_primary;
+@define-color c_primary_soft    alpha(@m3_primary, 0.16);
+@define-color c_primary_softer  alpha(@m3_primary, 0.10);
+@define-color c_secondary_soft  alpha(@m3_secondary, 0.18);
+@define-color c_danger          @m3_error;
+@define-color c_on_danger       @m3_on_error;
+@define-color c_text            @m3_on_surface;
+@define-color c_dim             @m3_on_surface_variant;
+
+@define-color headerbar_shade_color  transparent;
+@define-color sidebar_shade_color    transparent;
+@define-color sidebar_border_color   transparent;
+@define-color shade_color            transparent;
+@define-color card_shade_color       transparent;
+
+* {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+window.onboarding-window {
+    background-color: @c_surface;
+    color: @c_text;
+    border-radius: 18px;
+}
+
+headerbar,
+headerbar.flat,
+headerbar:backdrop,
+headerbar.flat:backdrop {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    min-height: 54px;
+}
+
+scrolledwindow,
+viewport {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Top Step Strip ── */
+.onb-step-strip {
+    background-color: @c_card;
+    border-radius: 999px;
+    padding: 4px;
+}
+
+button.onb-step-pill {
+    border-radius: 999px;
+    min-height: 30px;
+    padding: 0 12px;
+    background-color: transparent;
+    background-image: none;
+    color: @c_dim;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+button.onb-step-pill:hover {
+    background-color: @c_control;
+    color: @c_text;
+}
+
+button.onb-step-pill.active,
+button.onb-step-pill.active:hover {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    font-weight: 600;
+}
+
+button.onb-step-pill.done {
+    color: @c_text;
+}
+
+/* ── Typography ── */
+.onb-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: @c_dim;
+}
+
+.onb-hero-title {
+    font-family: "Geist", "Inter", sans-serif;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: @c_text;
+}
+
+.onb-lead {
+    font-size: 14px;
+    color: @c_dim;
+}
+
+.onb-card-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: @c_text;
+}
+
+.onb-card-desc {
+    font-size: 12.5px;
+    color: @c_dim;
+}
+
+.onb-mono {
+    font-family: "GeistMono Nerd Font", monospace;
+    font-size: 12px;
+}
+
+/* ── Surface Cards (No Borders) ── */
+.onb-card {
+    background-color: @c_card;
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+
+.onb-card-raised {
+    background-color: @c_card_raised;
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+
+.onb-icon-badge {
+    background-color: @c_primary_soft;
+    color: @c_primary;
+    border-radius: 12px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px;
+}
+
+/* ── Selectable Tiles (Browsers, Schemes) ── */
+button.onb-tile {
+    background-color: @c_card;
+    color: @c_text;
+    border-radius: 16px;
+    padding: 14px 16px;
+    background-image: none;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+button.onb-tile:hover {
+    background-color: @c_hover;
+}
+
+button.onb-tile.selected,
+button.onb-tile.selected:hover {
+    background-color: @c_primary;
+    color: @c_on_primary;
+}
+
+button.onb-tile.selected label {
+    color: @c_on_primary;
+}
+
+/* ── Pill & Capsule Buttons ── */
+button.onb-pill {
+    border-radius: 999px;
+    min-height: 36px;
+    padding: 0 18px;
+    background-color: @c_control;
+    background-image: none;
+    color: @c_text;
+    font-weight: 500;
+    font-size: 13px;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+button.onb-pill:hover {
+    background-color: @c_hover;
+}
+
+button.onb-pill.active,
+button.onb-pill.primary,
+button.onb-pill.active:hover,
+button.onb-pill.primary:hover {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    font-weight: 600;
+}
+
+button.onb-pill.subtle {
+    background-color: transparent;
+    color: @c_dim;
+    padding: 0 12px;
+}
+
+button.onb-pill.subtle:hover {
+    background-color: @c_control;
+    color: @c_text;
+}
+
+/* ── Topic & Selected Package Chips ── */
+button.onb-chip {
+    border-radius: 8px;
+    min-height: 30px;
+    padding: 0 12px;
+    background-color: @c_card_raised;
+    background-image: none;
+    color: @c_text;
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+button.onb-chip:hover {
+    background-color: @c_hover;
+}
+
+button.onb-chip.active {
+    background-color: @c_primary;
+    color: @c_on_primary;
+}
+
+.onb-selected-chip {
+    border-radius: 999px;
+    min-height: 28px;
+    padding: 2px 10px 2px 12px;
+    background-color: @c_primary_soft;
+    color: @c_text;
+    font-size: 12.5px;
+}
+
+button.onb-chip-remove {
+    background-color: transparent;
+    background-image: none;
+    color: @c_dim;
+    border-radius: 999px;
+    min-width: 22px;
+    min-height: 22px;
+    padding: 0;
+}
+
+button.onb-chip-remove:hover {
+    background-color: @c_control;
+    color: @c_text;
+}
+
+/* ── Search Input & Result Rows ── */
+entry.onb-entry {
+    background-color: @c_control;
+    color: @c_text;
+    border-radius: 12px;
+    min-height: 40px;
+    padding: 0 14px;
+    caret-color: @c_primary;
+}
+
+.onb-result-row {
+    background-color: @c_card;
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+
+.onb-result-row:hover {
+    background-color: @c_card_raised;
+}
+
+.onb-kbd-pill {
+    background-color: @c_control;
+    color: @c_text;
+    border-radius: 8px;
+    padding: 3px 8px;
+    font-family: "GeistMono Nerd Font", monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+/* ── Footer Bar ── */
+.onb-footer {
+    background-color: @c_card;
+    padding: 12px 24px;
+}

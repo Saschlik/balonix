@@ -1,0 +1,37 @@
+{
+  "id": "net.wifi_status",
+  "title_de": "WLAN-Status anzeigen",
+  "titles": {
+    "en": "Show Wi-Fi status"
+  },
+  "anchor": "Zeigt, ob WLAN an oder aus ist und wie die Verbindung steht",
+  "zone": "green",
+  "read_only": true,
+  "allow_question": true,
+  "program": "nmcli",
+  "args": [
+    "-t",
+    "-f",
+    "WIFI,STATE,CONNECTIVITY",
+    "general"
+  ],
+  "patterns": [
+    {
+      "before": "wlan status",
+      "lang": "de"
+    },
+    {
+      "before": "wifi status",
+      "lang": "en"
+    },
+    {
+      "before": "ist wlan",
+      "lang": "de"
+    },
+    {
+      "before": "статус wifi",
+      "lang": "ru"
+    }
+  ],
+  "timeout_ms": 3000
+}

@@ -1,0 +1,6 @@
+{
+  "speed": 40,
+  "scroll_step": 300,
+  "scroll_invert": false,
+  "upper_button": "scroll"
+}

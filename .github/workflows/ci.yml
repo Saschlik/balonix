@@ -1,0 +1,132 @@
+name: BalonixOS CI
+
+on:
+  push:
+    branches: [main, alpha]
+  pull_request:
+    branches: [main, alpha]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-orchestrator:
+    name: Rust Orchestrator (fmt, clippy, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: system/llm-agent/orchestrator
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: system/llm-agent/orchestrator
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run offline Rust tests
+        env:
+          BALONIX_EMBEDDING_PORT: "1"
+          BALONIX_CHAT_PORT: "1"
+        run: cargo test --lib --test engine_tests --test feedback_memory_tests --test post_verify_tests -- --test-threads=1
+
+  repo-hygiene:
+    name: Repo Hygiene & Catalog Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Check for hardcoded personal paths
+        run: |
+          set -euo pipefail
+          violations=0
+          for pattern in "/home/balo" "/home/sascha" "/home/USERNAME" "<HOSTNAME>"; do
+            matches=$(git grep -nF "$pattern" -- . \
+              ':!scripts/gate-check.sh' \
+              ':!docs/adr/0005-leak-remediation.md' \
+              ':!.github/workflows/ci.yml' || true)
+            if [ -n "$matches" ]; then
+              echo "Hardcoded pattern '$pattern' found:"
+              echo "$matches"
+              violations=1
+            fi
+          done
+          exit "$violations"
+
+      - name: Check Ring-1 (platform) isolation
+        run: |
+          set -euo pipefail
+          leaks=$(grep -rnE '(experience/|configs/)' platform/ --include='*.nix' || true)
+          if [ -n "$leaks" ]; then
+            echo "Ring-1 boundary violation in platform/:"
+            echo "$leaks"
+            exit 1
+          fi
+
+      - name: Compile-check Python modules
+        run: |
+          python3 -m compileall -q experience/settings experience/clock scripts tests/python
+
+      - name: Run Python unit tests & audits
+        run: |
+          python3 experience/settings/catalog.py
+          python3 -m unittest discover -s tests/python -p "test_*.py" -v
+          python3 scripts/audit_settings.py
+          python3 scripts/check_i18n.py
+
+      - name: Run Astal TypeScript unit tests
+        run: |
+          node --test tests/astal/*.test.ts
+
+      - name: Validate action catalog & quality ratchet
+        run: |
+          if [ -f scripts/check_catalog.py ] && [ -f experience/settings/catalog.py ]; then
+            python3 scripts/check_catalog.py
+          fi
+          python3 scripts/quality/ratchet.py --check
+
+  nix-flake-check:
+    name: Nix Flake Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Restore Nix store cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Run nix flake check
+        run: nix flake check --no-build
+
+      - name: Verify v1.0 personal flake contract (Never Break User Space)
+        run: |
+          nix eval --no-write-lock-file \
+            --override-input balonix "path:$PWD" \
+            "path:$PWD/tests/contracts/v1_0_personal_flake#nixosConfigurations.desktop.config.system.build.toplevel.drvPath"

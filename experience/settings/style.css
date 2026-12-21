@@ -1,0 +1,825 @@
+/*
+ * BalonixOS Settings 2.0 — App-Stylesheet (Zero-Border, Material 3 Tokens)
+ *
+ * Nur das, was GTK4-CSS wirklich kann (verifiziert gegen GTK 4.22):
+ *   OK: @define-color, alpha(), letter-spacing, box-shadow, transition,
+ *       min-height, text-transform, font-feature-settings
+ *   NICHT: display:grid, gap, -gtk-line-clamp, var(--x), statische #hex-Farben
+ *
+ * Abstände kommen aus tokens.py. Hier stehen ausschließlich Matugen/M3-Aliase,
+ * Marken-Typo-Klassen und flächenbasierte Zustände. Strikt KEINE Borders,
+ * Outlines, Fokus-Ringe oder Trennlinien — nirgends.
+ */
+
+/* ── Farb-Aliase: ausschließlich Matugen-M3-Tokens ──────────────────────── */
+@define-color s_surface              @m3_surface_dim;
+@define-color s_sidebar_bg           @m3_surface_container_low;
+@define-color s_surface_raised       @m3_surface_container;
+@define-color s_surface_control      @m3_surface_container_high;
+@define-color s_surface_hover        @m3_surface_container_highest;
+@define-color s_on_surface           @m3_on_surface;
+@define-color s_on_surface_dim       @m3_on_surface_variant;
+@define-color s_primary              @m3_primary;
+@define-color s_on_primary           @m3_on_primary;
+@define-color s_primary_container    @m3_primary_container;
+@define-color s_on_primary_container @m3_on_primary_container;
+@define-color s_primary_soft         alpha(@m3_primary, 0.16);
+@define-color s_primary_softer       alpha(@m3_primary, 0.10);
+@define-color s_danger               @m3_error;
+@define-color s_on_danger            @m3_on_error;
+@define-color s_danger_soft          @m3_error_container;
+@define-color s_on_danger_soft       @m3_on_error_container;
+
+/* Libadwaita-interne Linien- und Schatten-Variablen neutralisieren */
+@define-color headerbar_shade_color  transparent;
+@define-color sidebar_shade_color    transparent;
+@define-color sidebar_border_color   transparent;
+@define-color shade_color            transparent;
+@define-color card_shade_color       transparent;
+
+/* ── Typografie: Hierarchie ─────────────────────────────────────────────── */
+.b-display {
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.b-headline {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+}
+
+.b-title {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.b-item {
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.b-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: @s_on_surface_dim;
+}
+
+.b-stat-value {
+    font-size: 26px;
+    font-weight: 600;
+    font-feature-settings: "tnum";
+}
+
+/* ── Fenster, SplitView & HeaderBar (einheitliche Höhe, keine Linien) ────── */
+window.settings-window {
+    background-color: @s_surface;
+    color: @s_on_surface;
+}
+
+headerbar,
+headerbar.flat,
+headerbar:backdrop,
+headerbar.flat:backdrop {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-bottom: none;
+    outline: none;
+    box-shadow: none;
+    min-height: 52px;
+}
+
+navigation-split-view,
+navigation-split-view > separator,
+.sidebar-pane,
+.sidebar-pane:backdrop {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-image: none;
+}
+
+.sidebar-pane,
+.sidebar-pane:backdrop,
+.b-sidebar-box {
+    background-color: @s_sidebar_bg;
+}
+
+list.navigation-sidebar {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+scrolledwindow,
+viewport {
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+scrolledwindow undershoot.top,
+scrolledwindow undershoot.bottom,
+scrolledwindow undershoot.left,
+scrolledwindow undershoot.right,
+scrolledwindow overshoot.top,
+scrolledwindow overshoot.bottom,
+scrolledwindow overshoot.left,
+scrolledwindow overshoot.right {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+/* ── Suche & Eingabefelder (Kapsel, Zero-Border, kein Fokus-Ring) ───────── */
+searchentry,
+entry {
+    background-color: @s_surface_control;
+    border-radius: 999px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    color: @s_on_surface;
+    transition: background-color 120ms ease-out;
+}
+
+searchentry:hover,
+entry:hover,
+searchentry:focus-within,
+entry:focus-within,
+searchentry:focus,
+entry:focus {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+searchentry > text,
+entry > text {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    color: @s_on_surface;
+}
+
+/* ── Navigation (Sidebar-Kapseln) ───────────────────────────────────────── */
+.b-nav-row {
+    border-radius: 999px;
+    margin-left: 8px;
+    margin-right: 8px;
+    min-height: 40px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+.b-nav-row:hover {
+    background-color: @s_surface_control;
+}
+
+.b-nav-row:focus,
+.b-nav-row:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-nav-row:selected,
+.b-nav-row:selected:hover,
+.b-nav-row:selected:focus,
+.b-nav-row:selected:focus-visible {
+    background-color: @s_primary;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-nav-row:selected label,
+.b-nav-row:selected image {
+    color: @s_on_primary;
+    font-weight: 600;
+}
+
+/* ── Minimierte Rail-Sidebar (schmale Fenster) ──────────────────────────── */
+.b-sidebar-box.rail headerbar {
+    padding: 0;
+}
+
+.b-sidebar-box.rail headerbar > windowhandle > box {
+    padding: 0 4px;
+}
+
+.b-sidebar-box.rail headerbar menubutton > button {
+    min-width: 40px;
+    min-height: 36px;
+    padding: 0;
+}
+
+.b-sidebar-box.rail .b-nav-row {
+    margin-left: 10px;
+    margin-right: 10px;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 999px;
+    padding: 0;
+}
+
+.b-rail-search-btn {
+    min-width: 44px;
+    min-height: 40px;
+    border-radius: 999px;
+    margin: 4px 10px 8px 10px;
+    padding: 0;
+    background-color: @s_surface_control;
+    color: @s_on_surface;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+.b-rail-search-btn:hover,
+.b-rail-search-btn:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Karten & Kacheln (Fläche statt Rahmen) ─────────────────────────────── */
+.b-card {
+    background-color: @s_surface_raised;
+    border-radius: 16px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-stat-card {
+    background-color: @s_surface_raised;
+    border-radius: 16px;
+    padding: 0;
+    min-height: 112px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+.b-nav-card {
+    background-color: @s_surface_raised;
+    border-radius: 16px;
+    padding: 0;
+    min-height: 76px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+.b-stat-card.hover,
+.b-stat-card:hover,
+.b-stat-card.focus-visible,
+.b-nav-card.hover,
+.b-nav-card:hover,
+.b-nav-card.focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* FlowBoxChild-Wrapper neutralisieren — verhindert doppelten Hover/Fokus-Rahmen um Karten & Chips */
+flowbox,
+flowbox > flowboxchild,
+flowbox > flowboxchild:hover,
+flowbox > flowboxchild:active,
+flowbox > flowboxchild:selected,
+flowbox > flowboxchild:selected:hover,
+flowbox > flowboxchild:selected:active,
+flowbox > flowboxchild:focus,
+flowbox > flowboxchild:focus:focus-visible,
+flowbox > flowboxchild:focus-visible {
+    background-color: transparent;
+    background-image: none;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-icon-badge {
+    background-color: @s_primary_soft;
+    color: @s_primary;
+    border-radius: 10px;
+    min-width: 36px;
+    min-height: 36px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Einstellungs-Listen & Zeilen (Zero-Border, abgerundete Enden) ───────── */
+list.boxed-list,
+preferencesgroup > box > list {
+    background-color: @s_surface_raised;
+    border-radius: 16px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+preferencesgroup row,
+list.boxed-list > row,
+preferencesgroup row:not(:last-child),
+list.boxed-list > row:not(:last-child),
+row.expander,
+row.expander row {
+    background-color: transparent;
+    border: none;
+    border-bottom: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+preferencesgroup row:first-child,
+list.boxed-list > row:first-child {
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+}
+
+preferencesgroup row:last-child,
+list.boxed-list > row:last-child {
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+}
+
+preferencesgroup row:hover,
+preferencesgroup row:focus-visible,
+list.boxed-list > row:hover,
+list.boxed-list > row:focus-visible {
+    background-color: alpha(@s_surface_hover, 0.55);
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Buttons, Menüs & SpinButtons (Kapsel, Zero-Border) ─────────────────── */
+button,
+row button,
+button.b-btn,
+menubutton > button,
+dropdown > button {
+    border-radius: 999px;
+    min-height: 34px;
+    padding: 0 14px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-color: @s_surface_control;
+    color: @s_on_surface;
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+button:hover,
+button:focus-visible,
+row button:hover,
+row button:focus-visible,
+button.b-btn:hover,
+button.b-btn:focus-visible,
+menubutton > button:hover,
+menubutton > button:focus-visible,
+dropdown > button:hover,
+dropdown > button:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+button.suggested-action,
+row button.suggested-action {
+    background-color: @s_primary;
+    color: @s_on_primary;
+    border-radius: 999px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    font-weight: 600;
+}
+
+button.suggested-action:hover,
+button.suggested-action:focus-visible,
+row button.suggested-action:hover,
+row button.suggested-action:focus-visible {
+    background-color: @s_primary_container;
+    color: @s_on_primary_container;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+button.destructive-action,
+row button.destructive-action {
+    background-color: @s_danger_soft;
+    color: @s_on_danger_soft;
+    border-radius: 999px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    font-weight: 600;
+}
+
+button.destructive-action:hover,
+button.destructive-action:focus-visible,
+row button.destructive-action:hover,
+row button.destructive-action:focus-visible {
+    background-color: @s_danger;
+    color: @s_on_danger;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+button.flat,
+menubutton.flat > button,
+headerbar button {
+    background-color: transparent;
+    color: @s_on_surface;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 999px;
+}
+
+button.flat:hover,
+button.flat:focus-visible,
+menubutton.flat > button:hover,
+menubutton.flat > button:focus-visible,
+headerbar button:hover,
+headerbar button:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+button.circular,
+row button.circular {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 999px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+headerbar windowcontrols > button,
+headerbar windowcontrols > button:hover,
+headerbar windowcontrols > button:active,
+headerbar windowcontrols > button:focus,
+headerbar windowcontrols > button:focus-visible {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+}
+
+headerbar windowcontrols > button > image {
+    background-color: @s_surface_control;
+    color: @s_on_surface;
+    border-radius: 999px;
+    padding: 6px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+headerbar windowcontrols > button:hover > image,
+headerbar windowcontrols > button:active > image,
+headerbar windowcontrols > button:focus-visible > image {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+spinbutton {
+    background-color: @s_surface_control;
+    border-radius: 999px;
+    min-height: 34px;
+    padding: 0 4px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    color: @s_on_surface;
+    transition: background-color 120ms ease-out;
+}
+
+spinbutton:hover,
+spinbutton:focus-within {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+spinbutton > text,
+spinbutton text {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    color: @s_on_surface;
+    min-height: 34px;
+    padding: 0 8px;
+}
+
+spinbutton button,
+row spinbutton button {
+    border-radius: 999px;
+    min-height: 28px;
+    min-width: 28px;
+    padding: 0 8px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-color: transparent;
+    color: @s_on_surface;
+}
+
+spinbutton button:hover,
+spinbutton button:focus-visible,
+row spinbutton button:hover,
+row spinbutton button:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Regler (Scale) & Schalter (Switch) ─────────────────────────────────── */
+scale trough {
+    min-height: 8px;
+    border-radius: 999px;
+    background-color: @s_surface_control;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+scale highlight {
+    border-radius: 999px;
+    background-color: @s_primary;
+    border: none;
+}
+
+scale slider {
+    min-width: 18px;
+    min-height: 18px;
+    border-radius: 999px;
+    background-color: @s_primary;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+scale slider:hover {
+    background-color: @s_primary;
+}
+
+switch {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 999px;
+    background-color: @s_surface_control;
+    transition: background-color 140ms ease-out;
+}
+
+switch:hover,
+switch:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+switch:checked,
+switch:checked:hover,
+switch:checked:focus-visible {
+    background-color: @s_primary;
+}
+
+switch slider {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 999px;
+    background-color: @s_on_surface;
+}
+
+switch:checked slider {
+    background-color: @s_on_primary;
+}
+
+/* ── Farbwähler & Farb-Swatch (Kapsel, Zero-Border) ─────────────────────── */
+colordialogbutton > button,
+row colordialogbutton > button {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 999px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    background-color: transparent;
+}
+
+colordialogbutton > button:hover,
+colordialogbutton > button:focus-visible,
+row colordialogbutton > button:hover,
+row colordialogbutton > button:focus-visible {
+    background-color: @s_surface_hover;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+colordialogbutton colorswatch,
+colorswatch,
+colorswatch > overlay {
+    border-radius: 999px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-color-swatch {
+    min-width: 22px;
+    min-height: 22px;
+    border-radius: 999px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Chips (Kapsel-Regel: radius = height / 2) ──────────────────────────── */
+.b-chip {
+    border-radius: 999px;
+    min-height: 36px;
+    padding: 0 6px;
+    background-color: @s_surface_raised;
+    color: @s_on_surface;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 120ms ease-out;
+}
+
+.b-chip:hover,
+.b-chip:focus-visible {
+    background-color: @s_surface_hover;
+}
+
+.b-chip.active,
+.b-chip.active:hover,
+.b-chip.active:focus-visible {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+.b-chip.active label,
+.b-chip.active image {
+    color: @s_on_primary;
+}
+
+/* ── Popovers & Menüs (weiche Elevation, keine Rahmen) ──────────────────── */
+popover.menu contents,
+popover contents {
+    background-color: @m3_surface_container_high;
+    color: @s_on_surface;
+    border-radius: 16px;
+    border: none;
+    outline: none;
+    box-shadow: 0 8px 28px alpha(black, 0.35);
+}
+
+popover modelbutton,
+popover listview > row {
+    border-radius: 10px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    color: @s_on_surface;
+}
+
+popover modelbutton:hover,
+popover modelbutton:focus-visible,
+popover listview > row:hover,
+popover listview > row:selected {
+    background-color: @s_surface_hover;
+    color: @s_on_surface;
+}
+
+popover separator {
+    background-color: transparent;
+    min-height: 4px;
+}
+
+/* ── Schwebende Rebuild-Pille (Floating Action Pill, Level 3 No-Border) ─── */
+.b-floating-pill {
+    background-color: @s_surface_raised;
+    border-radius: 999px;
+    padding: 8px 18px;
+    border: none;
+    outline: none;
+    box-shadow: 0 8px 32px alpha(black, 0.40);
+    transition: all 180ms ease-out;
+}
+
+.b-floating-pill button.suggested-action {
+    background-color: @s_primary;
+    color: @s_on_primary;
+    border-radius: 999px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-floating-pill button.suggested-action:hover,
+.b-floating-pill button.suggested-action:focus-visible {
+    background-color: @s_primary_container;
+    color: @s_on_primary_container;
+}
+
+.b-floating-pill button.flat {
+    border-radius: 999px;
+    padding: 6px 12px;
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-floating-pill button.flat:hover,
+.b-floating-pill button.flat:focus-visible {
+    background-color: @s_surface_hover;
+}
+
+/* ── 2-Wege-Switcher: Live vs. Build (Kapsel, Zero-Border) ─────────────── */
+.b-mode-switcher {
+    background-color: @s_surface_raised;
+    border-radius: 999px;
+    padding: 4px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.b-mode-switcher button {
+    border-radius: 999px;
+    min-height: 30px;
+    padding: 0 16px;
+    background-color: transparent;
+    color: @s_on_surface_dim;
+    font-weight: 600;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.b-mode-switcher button:hover,
+.b-mode-switcher button:focus-visible {
+    background-color: @s_surface_hover;
+    color: @s_on_surface;
+}
+
+.b-mode-switcher button.active,
+.b-mode-switcher button.active:hover,
+.b-mode-switcher button.active:focus-visible {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}

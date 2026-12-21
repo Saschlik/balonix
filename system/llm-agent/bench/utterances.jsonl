@@ -1,0 +1,733 @@
+{"text": "ordner überwachen", "expect": "ai_add_index_folder", "kind": "exact", "source": "ai_add_index_folder"}
+{"text": "ordner überwahen", "expect": "ai_add_index_folder", "kind": "typo", "source": "ai_add_index_folder"}
+{"text": "odner übrewachen", "expect": "ai_add_index_folder", "kind": "typo", "source": "ai_add_index_folder"}
+{"text": "mach bitte ordner überwaachen mal", "expect": "ai_add_index_folder", "kind": "filler", "source": "ai_add_index_folder"}
+{"text": "mach ordner überwachen nicht", "expect": null, "kind": "negation", "source": "ai_add_index_folder"}
+{"text": "ich will nicht, dass du ordner überwachen", "expect": null, "kind": "negation", "source": "ai_add_index_folder"}
+{"text": "index neu bauen", "expect": "ai_reindex_now", "kind": "exact", "source": "ai_reindex_now"}
+{"text": "index neu buen", "expect": "ai_reindex_now", "kind": "typo", "source": "ai_reindex_now"}
+{"text": "indxe neu baune", "expect": "ai_reindex_now", "kind": "typo", "source": "ai_reindex_now"}
+{"text": "mach bitte indeex neu bauen jetzt", "expect": "ai_reindex_now", "kind": "filler", "source": "ai_reindex_now"}
+{"text": "nicht index neu bauen", "expect": null, "kind": "negation", "source": "ai_reindex_now"}
+{"text": "lass index neu bauen sein", "expect": null, "kind": "negation", "source": "ai_reindex_now"}
+{"text": "ordner entfernen", "expect": "ai_remove_index_folder", "kind": "exact", "source": "ai_remove_index_folder"}
+{"text": "ordenr entfernen", "expect": "ai_remove_index_folder", "kind": "typo", "source": "ai_remove_index_folder"}
+{"text": "ordneer enternen", "expect": "ai_remove_index_folder", "kind": "typo", "source": "ai_remove_index_folder"}
+{"text": "ich will dass du ornder entfernen mal", "expect": "ai_remove_index_folder", "kind": "filler", "source": "ai_remove_index_folder"}
+{"text": "ordner entfernen bitte nicht", "expect": null, "kind": "negation", "source": "ai_remove_index_folder"}
+{"text": "bitte kein ordner entfernen", "expect": null, "kind": "negation", "source": "ai_remove_index_folder"}
+{"text": "show", "expect": "ai_set_harness_config", "kind": "exact", "source": "ai_set_harness_config"}
+{"text": "sow", "expect": "ai_set_harness_config", "kind": "typo", "source": "ai_set_harness_config"}
+{"text": "shhow", "expect": "ai_set_harness_config", "kind": "typo", "source": "ai_set_harness_config"}
+{"text": "ich will dass du sohw jetzt", "expect": "ai_set_harness_config", "kind": "filler", "source": "ai_set_harness_config"}
+{"text": "ich will nicht, dass du show", "expect": null, "kind": "negation", "source": "ai_set_harness_config"}
+{"text": "mach show nicht", "expect": null, "kind": "negation", "source": "ai_set_harness_config"}
+{"text": "persona", "expect": "ai_set_persona_field", "kind": "exact", "source": "ai_set_persona_field"}
+{"text": "perrsona", "expect": "ai_set_persona_field", "kind": "typo", "source": "ai_set_persona_field"}
+{"text": "prsona", "expect": "ai_set_persona_field", "kind": "typo", "source": "ai_set_persona_field"}
+{"text": "ich will dass du perosna mal", "expect": "ai_set_persona_field", "kind": "filler", "source": "ai_set_persona_field"}
+{"text": "lass persona sein", "expect": null, "kind": "negation", "source": "ai_set_persona_field"}
+{"text": "nicht persona", "expect": null, "kind": "negation", "source": "ai_set_persona_field"}
+{"text": "enable", "expect": "ai_set_stt_field", "kind": "exact", "source": "ai_set_stt_field"}
+{"text": "enabel", "expect": "ai_set_stt_field", "kind": "typo", "source": "ai_set_stt_field"}
+{"text": "enablle", "expect": "ai_set_stt_field", "kind": "typo", "source": "ai_set_stt_field"}
+{"text": "bitte enbale jetzt", "expect": "ai_set_stt_field", "kind": "filler", "source": "ai_set_stt_field"}
+{"text": "bitte kein enable", "expect": null, "kind": "negation", "source": "ai_set_stt_field"}
+{"text": "enable bitte nicht", "expect": null, "kind": "negation", "source": "ai_set_stt_field"}
+{"text": "talent", "expect": "ai_toggle_talent", "kind": "exact", "source": "ai_toggle_talent"}
+{"text": "tlent", "expect": "ai_toggle_talent", "kind": "typo", "source": "ai_toggle_talent"}
+{"text": "taletn", "expect": "ai_toggle_talent", "kind": "typo", "source": "ai_toggle_talent"}
+{"text": "kannst du taletn jetzt", "expect": "ai_toggle_talent", "kind": "filler", "source": "ai_toggle_talent"}
+{"text": "mach talent nicht", "expect": null, "kind": "negation", "source": "ai_toggle_talent"}
+{"text": "ich will nicht, dass du talent", "expect": null, "kind": "negation", "source": "ai_toggle_talent"}
+{"text": "undo", "expect": "ai_undo_last", "kind": "exact", "source": "ai_undo_last"}
+{"text": "unddo", "expect": "ai_undo_last", "kind": "typo", "source": "ai_undo_last"}
+{"text": "udno", "expect": "ai_undo_last", "kind": "typo", "source": "ai_undo_last"}
+{"text": "bitte unod bitte", "expect": "ai_undo_last", "kind": "filler", "source": "ai_undo_last"}
+{"text": "nicht undo", "expect": null, "kind": "negation", "source": "ai_undo_last"}
+{"text": "lass undo sein", "expect": null, "kind": "negation", "source": "ai_undo_last"}
+{"text": "install", "expect": "apps_nix_install", "kind": "exact", "source": "apps_nix_install"}
+{"text": "insstall", "expect": "apps_nix_install", "kind": "typo", "source": "apps_nix_install"}
+{"text": "instlal", "expect": "apps_nix_install", "kind": "typo", "source": "apps_nix_install"}
+{"text": "kannst du insall jetzt", "expect": "apps_nix_install", "kind": "filler", "source": "apps_nix_install"}
+{"text": "install bitte nicht", "expect": null, "kind": "negation", "source": "apps_nix_install"}
+{"text": "bitte kein install", "expect": null, "kind": "negation", "source": "apps_nix_install"}
+{"text": "rebuild", "expect": "apps_nix_rebuild", "kind": "exact", "source": "apps_nix_rebuild"}
+{"text": "rebuilld", "expect": "apps_nix_rebuild", "kind": "typo", "source": "apps_nix_rebuild"}
+{"text": "rebiuld", "expect": "apps_nix_rebuild", "kind": "typo", "source": "apps_nix_rebuild"}
+{"text": "bitte rebuidl mal", "expect": "apps_nix_rebuild", "kind": "filler", "source": "apps_nix_rebuild"}
+{"text": "ich will nicht, dass du rebuild", "expect": null, "kind": "negation", "source": "apps_nix_rebuild"}
+{"text": "mach rebuild nicht", "expect": null, "kind": "negation", "source": "apps_nix_rebuild"}
+{"text": "paket suchen", "expect": "apps_nix_search", "kind": "exact", "source": "apps_nix_search"}
+{"text": "pket suchen", "expect": "apps_nix_search", "kind": "typo", "source": "apps_nix_search"}
+{"text": "pakeet suhcen", "expect": "apps_nix_search", "kind": "typo", "source": "apps_nix_search"}
+{"text": "schnell pket suchen für mich", "expect": "apps_nix_search", "kind": "filler", "source": "apps_nix_search"}
+{"text": "lass paket suchen sein", "expect": null, "kind": "negation", "source": "apps_nix_search"}
+{"text": "nicht paket suchen", "expect": null, "kind": "negation", "source": "apps_nix_search"}
+{"text": "deinstallieren", "expect": "apps_nix_uninstall", "kind": "exact", "source": "apps_nix_uninstall"}
+{"text": "deinsttallieren", "expect": "apps_nix_uninstall", "kind": "typo", "source": "apps_nix_uninstall"}
+{"text": "dienstallieren", "expect": "apps_nix_uninstall", "kind": "typo", "source": "apps_nix_uninstall"}
+{"text": "schnell deinstallireen mal", "expect": "apps_nix_uninstall", "kind": "filler", "source": "apps_nix_uninstall"}
+{"text": "bitte kein deinstallieren", "expect": null, "kind": "negation", "source": "apps_nix_uninstall"}
+{"text": "deinstallieren bitte nicht", "expect": null, "kind": "negation", "source": "apps_nix_uninstall"}
+{"text": "standardbrowser", "expect": "apps_set_default_browser", "kind": "exact", "source": "apps_set_default_browser"}
+{"text": "standardbrwser", "expect": "apps_set_default_browser", "kind": "typo", "source": "apps_set_default_browser"}
+{"text": "standardbrwoser", "expect": "apps_set_default_browser", "kind": "typo", "source": "apps_set_default_browser"}
+{"text": "kannst du stadardbrowser für mich", "expect": "apps_set_default_browser", "kind": "filler", "source": "apps_set_default_browser"}
+{"text": "mach standardbrowser nicht", "expect": null, "kind": "negation", "source": "apps_set_default_browser"}
+{"text": "ich will nicht, dass du standardbrowser", "expect": null, "kind": "negation", "source": "apps_set_default_browser"}
+{"text": "standard editor", "expect": "apps_set_default_editor", "kind": "exact", "source": "apps_set_default_editor"}
+{"text": "standard edittor", "expect": "apps_set_default_editor", "kind": "typo", "source": "apps_set_default_editor"}
+{"text": "stanadrd editro", "expect": "apps_set_default_editor", "kind": "typo", "source": "apps_set_default_editor"}
+{"text": "bitte standard ediotr mal", "expect": "apps_set_default_editor", "kind": "filler", "source": "apps_set_default_editor"}
+{"text": "nicht standard editor", "expect": null, "kind": "negation", "source": "apps_set_default_editor"}
+{"text": "lass standard editor sein", "expect": null, "kind": "negation", "source": "apps_set_default_editor"}
+{"text": "dateimanager", "expect": "apps_set_default_file_manager", "kind": "exact", "source": "apps_set_default_file_manager"}
+{"text": "datemianager", "expect": "apps_set_default_file_manager", "kind": "typo", "source": "apps_set_default_file_manager"}
+{"text": "dteimanager", "expect": "apps_set_default_file_manager", "kind": "typo", "source": "apps_set_default_file_manager"}
+{"text": "bitte datimanager mal", "expect": "apps_set_default_file_manager", "kind": "filler", "source": "apps_set_default_file_manager"}
+{"text": "dateimanager bitte nicht", "expect": null, "kind": "negation", "source": "apps_set_default_file_manager"}
+{"text": "bitte kein dateimanager", "expect": null, "kind": "negation", "source": "apps_set_default_file_manager"}
+{"text": "next", "expect": "audio_cycle_sink", "kind": "exact", "source": "audio_cycle_sink"}
+{"text": "nxet", "expect": "audio_cycle_sink", "kind": "typo", "source": "audio_cycle_sink"}
+{"text": "net", "expect": "audio_cycle_sink", "kind": "typo", "source": "audio_cycle_sink"}
+{"text": "kannst du netx mal", "expect": "audio_cycle_sink", "kind": "filler", "source": "audio_cycle_sink"}
+{"text": "ich will nicht, dass du next", "expect": null, "kind": "negation", "source": "audio_cycle_sink"}
+{"text": "mach next nicht", "expect": null, "kind": "negation", "source": "audio_cycle_sink"}
+{"text": "netx", "expect": "audio_cycle_source", "kind": "typo", "source": "audio_cycle_source"}
+{"text": "neext", "expect": "audio_cycle_source", "kind": "typo", "source": "audio_cycle_source"}
+{"text": "kannst du netx jetzt", "expect": "audio_cycle_source", "kind": "filler", "source": "audio_cycle_source"}
+{"text": "lass next sein", "expect": null, "kind": "negation", "source": "audio_cycle_source"}
+{"text": "nicht next", "expect": null, "kind": "negation", "source": "audio_cycle_source"}
+{"text": "standard ausgabe", "expect": "audio_set_default", "kind": "exact", "source": "audio_set_default"}
+{"text": "sttandard ausgabe", "expect": "audio_set_default", "kind": "typo", "source": "audio_set_default"}
+{"text": "satndard ausabe", "expect": "audio_set_default", "kind": "typo", "source": "audio_set_default"}
+{"text": "schnell standard asugabe jetzt", "expect": "audio_set_default", "kind": "filler", "source": "audio_set_default"}
+{"text": "bitte kein standard ausgabe", "expect": null, "kind": "negation", "source": "audio_set_default"}
+{"text": "standard ausgabe bitte nicht", "expect": null, "kind": "negation", "source": "audio_set_default"}
+{"text": "buffer", "expect": "audio_set_latency", "kind": "exact", "source": "audio_set_latency"}
+{"text": "bufer", "expect": "audio_set_latency", "kind": "typo", "source": "audio_set_latency"}
+{"text": "kannst du bufffer für mich", "expect": "audio_set_latency", "kind": "filler", "source": "audio_set_latency"}
+{"text": "mach buffer nicht", "expect": null, "kind": "negation", "source": "audio_set_latency"}
+{"text": "ich will nicht, dass du buffer", "expect": null, "kind": "negation", "source": "audio_set_latency"}
+{"text": "surround", "expect": "audio_set_surround", "kind": "exact", "source": "audio_set_surround"}
+{"text": "surronud", "expect": "audio_set_surround", "kind": "typo", "source": "audio_set_surround"}
+{"text": "suround", "expect": "audio_set_surround", "kind": "typo", "source": "audio_set_surround"}
+{"text": "schnell surround mal", "expect": "audio_set_surround", "kind": "filler", "source": "audio_set_surround"}
+{"text": "nicht surround", "expect": null, "kind": "negation", "source": "audio_set_surround"}
+{"text": "lass surround sein", "expect": null, "kind": "negation", "source": "audio_set_surround"}
+{"text": "lauter", "expect": "audio_set_volume", "kind": "exact", "source": "audio_set_volume"}
+{"text": "lauteer", "expect": "audio_set_volume", "kind": "typo", "source": "audio_set_volume"}
+{"text": "laauter", "expect": "audio_set_volume", "kind": "typo", "source": "audio_set_volume"}
+{"text": "kannst du lauer für mich", "expect": "audio_set_volume", "kind": "filler", "source": "audio_set_volume"}
+{"text": "lauter bitte nicht", "expect": null, "kind": "negation", "source": "audio_set_volume"}
+{"text": "bitte kein lauter", "expect": null, "kind": "negation", "source": "audio_set_volume"}
+{"text": "stumm", "expect": "audio_toggle_mute", "kind": "exact", "source": "audio_toggle_mute"}
+{"text": "stummm", "expect": "audio_toggle_mute", "kind": "typo", "source": "audio_toggle_mute"}
+{"text": "mach bitte stmm bitte", "expect": "audio_toggle_mute", "kind": "filler", "source": "audio_toggle_mute"}
+{"text": "ich will nicht, dass du stumm", "expect": null, "kind": "negation", "source": "audio_toggle_mute"}
+{"text": "mach stumm nicht", "expect": null, "kind": "negation", "source": "audio_toggle_mute"}
+{"text": "kalender hinzufügen", "expect": "calendar_add_source", "kind": "exact", "source": "calendar_add_source"}
+{"text": "kalener hinzufügen", "expect": "calendar_add_source", "kind": "typo", "source": "calendar_add_source"}
+{"text": "kalennder hiznufügen", "expect": "calendar_add_source", "kind": "typo", "source": "calendar_add_source"}
+{"text": "kannst du kalender hinufügen für mich", "expect": "calendar_add_source", "kind": "filler", "source": "calendar_add_source"}
+{"text": "lass kalender hinzufügen sein", "expect": null, "kind": "negation", "source": "calendar_add_source"}
+{"text": "nicht kalender hinzufügen", "expect": null, "kind": "negation", "source": "calendar_add_source"}
+{"text": "kalender entfernen", "expect": "calendar_remove_source", "kind": "exact", "source": "calendar_remove_source"}
+{"text": "kallender entfernen", "expect": "calendar_remove_source", "kind": "typo", "source": "calendar_remove_source"}
+{"text": "kalendr enntfernen", "expect": "calendar_remove_source", "kind": "typo", "source": "calendar_remove_source"}
+{"text": "schnell kalender entferneen für mich", "expect": "calendar_remove_source", "kind": "filler", "source": "calendar_remove_source"}
+{"text": "bitte kein kalender entfernen", "expect": null, "kind": "negation", "source": "calendar_remove_source"}
+{"text": "kalender entfernen bitte nicht", "expect": null, "kind": "negation", "source": "calendar_remove_source"}
+{"text": "kalender abgleichen", "expect": "calendar_sync_now", "kind": "exact", "source": "calendar_sync_now"}
+{"text": "kaender abgleichen", "expect": "calendar_sync_now", "kind": "typo", "source": "calendar_sync_now"}
+{"text": "kaelnder abgleeichen", "expect": "calendar_sync_now", "kind": "typo", "source": "calendar_sync_now"}
+{"text": "schnell klaender abgleichen mal", "expect": "calendar_sync_now", "kind": "filler", "source": "calendar_sync_now"}
+{"text": "mach kalender abgleichen nicht", "expect": null, "kind": "negation", "source": "calendar_sync_now"}
+{"text": "ich will nicht, dass du kalender abgleichen", "expect": null, "kind": "negation", "source": "calendar_sync_now"}
+{"text": "enabe", "expect": "clickclick_set_active", "kind": "typo", "source": "clickclick_set_active"}
+{"text": "mach bitte enablle bitte", "expect": "clickclick_set_active", "kind": "filler", "source": "clickclick_set_active"}
+{"text": "nicht enable", "expect": null, "kind": "negation", "source": "clickclick_set_active"}
+{"text": "lass enable sein", "expect": null, "kind": "negation", "source": "clickclick_set_active"}
+{"text": "organic", "expect": "clickclick_set_humanize", "kind": "exact", "source": "clickclick_set_humanize"}
+{"text": "organci", "expect": "clickclick_set_humanize", "kind": "typo", "source": "clickclick_set_humanize"}
+{"text": "orgainc", "expect": "clickclick_set_humanize", "kind": "typo", "source": "clickclick_set_humanize"}
+{"text": "bitte organci für mich", "expect": "clickclick_set_humanize", "kind": "filler", "source": "clickclick_set_humanize"}
+{"text": "organic bitte nicht", "expect": null, "kind": "negation", "source": "clickclick_set_humanize"}
+{"text": "bitte kein organic", "expect": null, "kind": "negation", "source": "clickclick_set_humanize"}
+{"text": "mausklick sound", "expect": "clickclick_set_mice", "kind": "exact", "source": "clickclick_set_mice"}
+{"text": "mausklikc sound", "expect": "clickclick_set_mice", "kind": "typo", "source": "clickclick_set_mice"}
+{"text": "maussklick soudn", "expect": "clickclick_set_mice", "kind": "typo", "source": "clickclick_set_mice"}
+{"text": "mach bitte maausklick sound bitte", "expect": "clickclick_set_mice", "kind": "filler", "source": "clickclick_set_mice"}
+{"text": "ich will nicht, dass du mausklick sound", "expect": null, "kind": "negation", "source": "clickclick_set_mice"}
+{"text": "mach mausklick sound nicht", "expect": null, "kind": "negation", "source": "clickclick_set_mice"}
+{"text": "sound", "expect": "clickclick_set_preset", "kind": "exact", "source": "clickclick_set_preset"}
+{"text": "sonud", "expect": "clickclick_set_preset", "kind": "typo", "source": "clickclick_set_preset"}
+{"text": "soud", "expect": "clickclick_set_preset", "kind": "typo", "source": "clickclick_set_preset"}
+{"text": "bitte soound jetzt", "expect": "clickclick_set_preset", "kind": "filler", "source": "clickclick_set_preset"}
+{"text": "lass sound sein", "expect": null, "kind": "negation", "source": "clickclick_set_preset"}
+{"text": "nicht sound", "expect": null, "kind": "negation", "source": "clickclick_set_preset"}
+{"text": "audio", "expect": "clickclick_set_routing", "kind": "exact", "source": "clickclick_set_routing"}
+{"text": "auddio", "expect": "clickclick_set_routing", "kind": "typo", "source": "clickclick_set_routing"}
+{"text": "aduio", "expect": "clickclick_set_routing", "kind": "typo", "source": "clickclick_set_routing"}
+{"text": "mach bitte auudio für mich", "expect": "clickclick_set_routing", "kind": "filler", "source": "clickclick_set_routing"}
+{"text": "bitte kein audio", "expect": null, "kind": "negation", "source": "clickclick_set_routing"}
+{"text": "audio bitte nicht", "expect": null, "kind": "negation", "source": "clickclick_set_routing"}
+{"text": "effect", "expect": "clickclick_set_volume", "kind": "exact", "source": "clickclick_set_volume"}
+{"text": "efffect", "expect": "clickclick_set_volume", "kind": "typo", "source": "clickclick_set_volume"}
+{"text": "effet", "expect": "clickclick_set_volume", "kind": "typo", "source": "clickclick_set_volume"}
+{"text": "bitte effecct mal", "expect": "clickclick_set_volume", "kind": "filler", "source": "clickclick_set_volume"}
+{"text": "mach effect nicht", "expect": null, "kind": "negation", "source": "clickclick_set_volume"}
+{"text": "ich will nicht, dass du effect", "expect": null, "kind": "negation", "source": "clickclick_set_volume"}
+{"text": "generationen löschen", "expect": "delete_old_generations", "kind": "exact", "source": "delete_old_generations"}
+{"text": "generationen löscheen", "expect": "delete_old_generations", "kind": "typo", "source": "delete_old_generations"}
+{"text": "gneerationen löscehn", "expect": "delete_old_generations", "kind": "typo", "source": "delete_old_generations"}
+{"text": "mach bitte generationen löschn bitte", "expect": "delete_old_generations", "kind": "filler", "source": "delete_old_generations"}
+{"text": "nicht generationen löschen", "expect": null, "kind": "negation", "source": "delete_old_generations"}
+{"text": "lass generationen löschen sein", "expect": null, "kind": "negation", "source": "delete_old_generations"}
+{"text": "auto-align", "expect": "display_auto_align", "kind": "exact", "source": "display_auto_align"}
+{"text": "auto-algin", "expect": "display_auto_align", "kind": "typo", "source": "display_auto_align"}
+{"text": "auto-laign", "expect": "display_auto_align", "kind": "typo", "source": "display_auto_align"}
+{"text": "mach bitte auto--align bitte", "expect": "display_auto_align", "kind": "filler", "source": "display_auto_align"}
+{"text": "auto-align bitte nicht", "expect": null, "kind": "negation", "source": "display_auto_align"}
+{"text": "bitte kein auto-align", "expect": null, "kind": "negation", "source": "display_auto_align"}
+{"text": "bildschirme zeigen", "expect": "display_identify_monitors", "kind": "exact", "source": "display_identify_monitors"}
+{"text": "bildschirme ziegen", "expect": "display_identify_monitors", "kind": "typo", "source": "display_identify_monitors"}
+{"text": "bildschrme zeien", "expect": "display_identify_monitors", "kind": "typo", "source": "display_identify_monitors"}
+{"text": "kannst du bildschirme zeiegn bitte", "expect": "display_identify_monitors", "kind": "filler", "source": "display_identify_monitors"}
+{"text": "ich will nicht, dass du bildschirme zeigen", "expect": null, "kind": "negation", "source": "display_identify_monitors"}
+{"text": "mach bildschirme zeigen nicht", "expect": null, "kind": "negation", "source": "display_identify_monitors"}
+{"text": "heller", "expect": "display_set_brightness", "kind": "exact", "source": "display_set_brightness"}
+{"text": "hller", "expect": "display_set_brightness", "kind": "typo", "source": "display_set_brightness"}
+{"text": "hleler", "expect": "display_set_brightness", "kind": "typo", "source": "display_set_brightness"}
+{"text": "bitte helelr jetzt", "expect": "display_set_brightness", "kind": "filler", "source": "display_set_brightness"}
+{"text": "lass heller sein", "expect": null, "kind": "negation", "source": "display_set_brightness"}
+{"text": "nicht heller", "expect": null, "kind": "negation", "source": "display_set_brightness"}
+{"text": "auflösung", "expect": "display_set_monitor_mode", "kind": "exact", "source": "display_set_monitor_mode"}
+{"text": "auflöösung", "expect": "display_set_monitor_mode", "kind": "typo", "source": "display_set_monitor_mode"}
+{"text": "aufösung", "expect": "display_set_monitor_mode", "kind": "typo", "source": "display_set_monitor_mode"}
+{"text": "bitte auuflösung mal", "expect": "display_set_monitor_mode", "kind": "filler", "source": "display_set_monitor_mode"}
+{"text": "bitte kein auflösung", "expect": null, "kind": "negation", "source": "display_set_monitor_mode"}
+{"text": "auflösung bitte nicht", "expect": null, "kind": "negation", "source": "display_set_monitor_mode"}
+{"text": "monitor", "expect": "display_set_monitor_scale", "kind": "exact", "source": "display_set_monitor_scale"}
+{"text": "moniitor", "expect": "display_set_monitor_scale", "kind": "typo", "source": "display_set_monitor_scale"}
+{"text": "moitor", "expect": "display_set_monitor_scale", "kind": "typo", "source": "display_set_monitor_scale"}
+{"text": "ich will dass du moniitor mal", "expect": "display_set_monitor_scale", "kind": "filler", "source": "display_set_monitor_scale"}
+{"text": "mach monitor nicht", "expect": null, "kind": "negation", "source": "display_set_monitor_scale"}
+{"text": "ich will nicht, dass du monitor", "expect": null, "kind": "negation", "source": "display_set_monitor_scale"}
+{"text": "orientation", "expect": "display_set_monitor_transform", "kind": "exact", "source": "display_set_monitor_transform"}
+{"text": "orienntation", "expect": "display_set_monitor_transform", "kind": "typo", "source": "display_set_monitor_transform"}
+{"text": "orentation", "expect": "display_set_monitor_transform", "kind": "typo", "source": "display_set_monitor_transform"}
+{"text": "schnell orienttaion jetzt", "expect": "display_set_monitor_transform", "kind": "filler", "source": "display_set_monitor_transform"}
+{"text": "nicht orientation", "expect": null, "kind": "negation", "source": "display_set_monitor_transform"}
+{"text": "lass orientation sein", "expect": null, "kind": "negation", "source": "display_set_monitor_transform"}
+{"text": "color", "expect": "display_set_nightlight_temp", "kind": "exact", "source": "display_set_nightlight_temp"}
+{"text": "coolor", "expect": "display_set_nightlight_temp", "kind": "typo", "source": "display_set_nightlight_temp"}
+{"text": "colro", "expect": "display_set_nightlight_temp", "kind": "typo", "source": "display_set_nightlight_temp"}
+{"text": "schnell colro mal", "expect": "display_set_nightlight_temp", "kind": "filler", "source": "display_set_nightlight_temp"}
+{"text": "color bitte nicht", "expect": null, "kind": "negation", "source": "display_set_nightlight_temp"}
+{"text": "bitte kein color", "expect": null, "kind": "negation", "source": "display_set_nightlight_temp"}
+{"text": "nachtlicht", "expect": "display_toggle_nightlight", "kind": "exact", "source": "display_toggle_nightlight"}
+{"text": "nachlticht", "expect": "display_toggle_nightlight", "kind": "typo", "source": "display_toggle_nightlight"}
+{"text": "nachttlicht", "expect": "display_toggle_nightlight", "kind": "typo", "source": "display_toggle_nightlight"}
+{"text": "bitte ncahtlicht für mich", "expect": "display_toggle_nightlight", "kind": "filler", "source": "display_toggle_nightlight"}
+{"text": "ich will nicht, dass du nachtlicht", "expect": null, "kind": "negation", "source": "display_toggle_nightlight"}
+{"text": "mach nachtlicht nicht", "expect": null, "kind": "negation", "source": "display_toggle_nightlight"}
+{"text": "nicht stören", "expect": "dnd_toggle_calendar_auto", "kind": "exact", "source": "dnd_toggle_calendar_auto"}
+{"text": "nict stören", "expect": "dnd_toggle_calendar_auto", "kind": "typo", "source": "dnd_toggle_calendar_auto"}
+{"text": "nciht sttören", "expect": "dnd_toggle_calendar_auto", "kind": "typo", "source": "dnd_toggle_calendar_auto"}
+{"text": "bitte nicht sötren jetzt", "expect": "dnd_toggle_calendar_auto", "kind": "filler", "source": "dnd_toggle_calendar_auto"}
+{"text": "lass nicht stören sein", "expect": null, "kind": "negation", "source": "dnd_toggle_calendar_auto"}
+{"text": "nicht nicht stören", "expect": null, "kind": "negation", "source": "dnd_toggle_calendar_auto"}
+{"text": "acceleration", "expect": "input_set_accel_profile", "kind": "exact", "source": "input_set_accel_profile"}
+{"text": "acceleratiion", "expect": "input_set_accel_profile", "kind": "typo", "source": "input_set_accel_profile"}
+{"text": "mach bitte accelreation mal", "expect": "input_set_accel_profile", "kind": "filler", "source": "input_set_accel_profile"}
+{"text": "bitte kein acceleration", "expect": null, "kind": "negation", "source": "input_set_accel_profile"}
+{"text": "acceleration bitte nicht", "expect": null, "kind": "negation", "source": "input_set_accel_profile"}
+{"text": "speed", "expect": "input_set_accel_speed", "kind": "exact", "source": "input_set_accel_speed"}
+{"text": "spede", "expect": "input_set_accel_speed", "kind": "typo", "source": "input_set_accel_speed"}
+{"text": "kannst du seed jetzt", "expect": "input_set_accel_speed", "kind": "filler", "source": "input_set_accel_speed"}
+{"text": "mach speed nicht", "expect": null, "kind": "negation", "source": "input_set_accel_speed"}
+{"text": "ich will nicht, dass du speed", "expect": null, "kind": "negation", "source": "input_set_accel_speed"}
+{"text": "repeat", "expect": "input_set_repeat_delay", "kind": "exact", "source": "input_set_repeat_delay"}
+{"text": "reepeat", "expect": "input_set_repeat_delay", "kind": "typo", "source": "input_set_repeat_delay"}
+{"text": "rpeeat", "expect": "input_set_repeat_delay", "kind": "typo", "source": "input_set_repeat_delay"}
+{"text": "ich will dass du rpeat bitte", "expect": "input_set_repeat_delay", "kind": "filler", "source": "input_set_repeat_delay"}
+{"text": "nicht repeat", "expect": null, "kind": "negation", "source": "input_set_repeat_delay"}
+{"text": "lass repeat sein", "expect": null, "kind": "negation", "source": "input_set_repeat_delay"}
+{"text": "reepat", "expect": "input_set_repeat_rate", "kind": "typo", "source": "input_set_repeat_rate"}
+{"text": "mach bitte repeeat jetzt", "expect": "input_set_repeat_rate", "kind": "filler", "source": "input_set_repeat_rate"}
+{"text": "repeat bitte nicht", "expect": null, "kind": "negation", "source": "input_set_repeat_rate"}
+{"text": "bitte kein repeat", "expect": null, "kind": "negation", "source": "input_set_repeat_rate"}
+{"text": "upper", "expect": "input_set_tablet_button", "kind": "exact", "source": "input_set_tablet_button"}
+{"text": "uppr", "expect": "input_set_tablet_button", "kind": "typo", "source": "input_set_tablet_button"}
+{"text": "upepr", "expect": "input_set_tablet_button", "kind": "typo", "source": "input_set_tablet_button"}
+{"text": "kannst du uppper jetzt", "expect": "input_set_tablet_button", "kind": "filler", "source": "input_set_tablet_button"}
+{"text": "ich will nicht, dass du upper", "expect": null, "kind": "negation", "source": "input_set_tablet_button"}
+{"text": "mach upper nicht", "expect": null, "kind": "negation", "source": "input_set_tablet_button"}
+{"text": "tablet auf monitor", "expect": "input_set_tablet_output", "kind": "exact", "source": "input_set_tablet_output"}
+{"text": "tbalet auf monitor", "expect": "input_set_tablet_output", "kind": "typo", "source": "input_set_tablet_output"}
+{"text": "tbalet auf mointor", "expect": "input_set_tablet_output", "kind": "typo", "source": "input_set_tablet_output"}
+{"text": "schnell tablet auf mnitor jetzt", "expect": "input_set_tablet_output", "kind": "filler", "source": "input_set_tablet_output"}
+{"text": "lass tablet auf monitor sein", "expect": null, "kind": "negation", "source": "input_set_tablet_output"}
+{"text": "nicht tablet auf monitor", "expect": null, "kind": "negation", "source": "input_set_tablet_output"}
+{"text": "ring scrollen", "expect": "input_set_tablet_scroll_step", "kind": "exact", "source": "input_set_tablet_scroll_step"}
+{"text": "rig scrollen", "expect": "input_set_tablet_scroll_step", "kind": "typo", "source": "input_set_tablet_scroll_step"}
+{"text": "rnig scrolen", "expect": "input_set_tablet_scroll_step", "kind": "typo", "source": "input_set_tablet_scroll_step"}
+{"text": "bitte ring scroleln bitte", "expect": "input_set_tablet_scroll_step", "kind": "filler", "source": "input_set_tablet_scroll_step"}
+{"text": "bitte kein ring scrollen", "expect": null, "kind": "negation", "source": "input_set_tablet_scroll_step"}
+{"text": "ring scrollen bitte nicht", "expect": null, "kind": "negation", "source": "input_set_tablet_scroll_step"}
+{"text": "stift geschwindigkeit", "expect": "input_set_tablet_speed", "kind": "exact", "source": "input_set_tablet_speed"}
+{"text": "stitf geschwindigkeit", "expect": "input_set_tablet_speed", "kind": "typo", "source": "input_set_tablet_speed"}
+{"text": "sitft geeschwindigkeit", "expect": "input_set_tablet_speed", "kind": "typo", "source": "input_set_tablet_speed"}
+{"text": "kannst du sift geschwindigkeit für mich", "expect": "input_set_tablet_speed", "kind": "filler", "source": "input_set_tablet_speed"}
+{"text": "mach stift geschwindigkeit nicht", "expect": null, "kind": "negation", "source": "input_set_tablet_speed"}
+{"text": "ich will nicht, dass du stift geschwindigkeit", "expect": null, "kind": "negation", "source": "input_set_tablet_speed"}
+{"text": "touchpad beschleunigung", "expect": "input_set_touchpad_profile", "kind": "exact", "source": "input_set_touchpad_profile"}
+{"text": "touchpad bsechleunigung", "expect": "input_set_touchpad_profile", "kind": "typo", "source": "input_set_touchpad_profile"}
+{"text": "touchad beschleuniigung", "expect": "input_set_touchpad_profile", "kind": "typo", "source": "input_set_touchpad_profile"}
+{"text": "schnell touchpad bschleunigung mal", "expect": "input_set_touchpad_profile", "kind": "filler", "source": "input_set_touchpad_profile"}
+{"text": "nicht touchpad beschleunigung", "expect": null, "kind": "negation", "source": "input_set_touchpad_profile"}
+{"text": "lass touchpad beschleunigung sein", "expect": null, "kind": "negation", "source": "input_set_touchpad_profile"}
+{"text": "touchpad geschwindigkeit", "expect": "input_set_touchpad_speed", "kind": "exact", "source": "input_set_touchpad_speed"}
+{"text": "touchpad gescwindigkeit", "expect": "input_set_touchpad_speed", "kind": "typo", "source": "input_set_touchpad_speed"}
+{"text": "tocuhpad geschwindigkeiit", "expect": "input_set_touchpad_speed", "kind": "typo", "source": "input_set_touchpad_speed"}
+{"text": "schnell touchpad geschwindiggkeit mal", "expect": "input_set_touchpad_speed", "kind": "filler", "source": "input_set_touchpad_speed"}
+{"text": "touchpad geschwindigkeit bitte nicht", "expect": null, "kind": "negation", "source": "input_set_touchpad_speed"}
+{"text": "bitte kein touchpad geschwindigkeit", "expect": null, "kind": "negation", "source": "input_set_touchpad_speed"}
+{"text": "tastaturlayout", "expect": "input_set_xkb_layout", "kind": "exact", "source": "input_set_xkb_layout"}
+{"text": "tastatulayout", "expect": "input_set_xkb_layout", "kind": "typo", "source": "input_set_xkb_layout"}
+{"text": "tataturlayout", "expect": "input_set_xkb_layout", "kind": "typo", "source": "input_set_xkb_layout"}
+{"text": "ich will dass du tastatrulayout für mich", "expect": "input_set_xkb_layout", "kind": "filler", "source": "input_set_xkb_layout"}
+{"text": "ich will nicht, dass du tastaturlayout", "expect": null, "kind": "negation", "source": "input_set_xkb_layout"}
+{"text": "mach tastaturlayout nicht", "expect": null, "kind": "negation", "source": "input_set_xkb_layout"}
+{"text": "focus", "expect": "input_toggle_focus_follows_mouse", "kind": "exact", "source": "input_toggle_focus_follows_mouse"}
+{"text": "focsu", "expect": "input_toggle_focus_follows_mouse", "kind": "typo", "source": "input_toggle_focus_follows_mouse"}
+{"text": "focuus", "expect": "input_toggle_focus_follows_mouse", "kind": "typo", "source": "input_toggle_focus_follows_mouse"}
+{"text": "kannst du foccus mal", "expect": "input_toggle_focus_follows_mouse", "kind": "filler", "source": "input_toggle_focus_follows_mouse"}
+{"text": "lass focus sein", "expect": null, "kind": "negation", "source": "input_toggle_focus_follows_mouse"}
+{"text": "nicht focus", "expect": null, "kind": "negation", "source": "input_toggle_focus_follows_mouse"}
+{"text": "linkshänder", "expect": "input_toggle_handedness", "kind": "exact", "source": "input_toggle_handedness"}
+{"text": "linkshäänder", "expect": "input_toggle_handedness", "kind": "typo", "source": "input_toggle_handedness"}
+{"text": "linkshädner", "expect": "input_toggle_handedness", "kind": "typo", "source": "input_toggle_handedness"}
+{"text": "ich will dass du linkhänder jetzt", "expect": "input_toggle_handedness", "kind": "filler", "source": "input_toggle_handedness"}
+{"text": "bitte kein linkshänder", "expect": null, "kind": "negation", "source": "input_toggle_handedness"}
+{"text": "linkshänder bitte nicht", "expect": null, "kind": "negation", "source": "input_toggle_handedness"}
+{"text": "active", "expect": "input_toggle_hot_corners", "kind": "exact", "source": "input_toggle_hot_corners"}
+{"text": "activve", "expect": "input_toggle_hot_corners", "kind": "typo", "source": "input_toggle_hot_corners"}
+{"text": "actiev", "expect": "input_toggle_hot_corners", "kind": "typo", "source": "input_toggle_hot_corners"}
+{"text": "schnell atcive bitte", "expect": "input_toggle_hot_corners", "kind": "filler", "source": "input_toggle_hot_corners"}
+{"text": "mach active nicht", "expect": null, "kind": "negation", "source": "input_toggle_hot_corners"}
+{"text": "ich will nicht, dass du active", "expect": null, "kind": "negation", "source": "input_toggle_hot_corners"}
+{"text": "natürliches scrollen", "expect": "input_toggle_natural_scroll", "kind": "exact", "source": "input_toggle_natural_scroll"}
+{"text": "natürliches scollen", "expect": "input_toggle_natural_scroll", "kind": "typo", "source": "input_toggle_natural_scroll"}
+{"text": "natürlicches scrolllen", "expect": "input_toggle_natural_scroll", "kind": "typo", "source": "input_toggle_natural_scroll"}
+{"text": "ich will dass du naürliches scrollen bitte", "expect": "input_toggle_natural_scroll", "kind": "filler", "source": "input_toggle_natural_scroll"}
+{"text": "nicht natürliches scrollen", "expect": null, "kind": "negation", "source": "input_toggle_natural_scroll"}
+{"text": "lass natürliches scrollen sein", "expect": null, "kind": "negation", "source": "input_toggle_natural_scroll"}
+{"text": "ennable", "expect": "input_toggle_numlock", "kind": "typo", "source": "input_toggle_numlock"}
+{"text": "eable", "expect": "input_toggle_numlock", "kind": "typo", "source": "input_toggle_numlock"}
+{"text": "bitte enabel mal", "expect": "input_toggle_numlock", "kind": "filler", "source": "input_toggle_numlock"}
+{"text": "disable", "expect": "input_toggle_tablet", "kind": "exact", "source": "input_toggle_tablet"}
+{"text": "disabel", "expect": "input_toggle_tablet", "kind": "typo", "source": "input_toggle_tablet"}
+{"text": "diasble", "expect": "input_toggle_tablet", "kind": "typo", "source": "input_toggle_tablet"}
+{"text": "mach bitte disalbe bitte", "expect": "input_toggle_tablet", "kind": "filler", "source": "input_toggle_tablet"}
+{"text": "ich will nicht, dass du disable", "expect": null, "kind": "negation", "source": "input_toggle_tablet"}
+{"text": "mach disable nicht", "expect": null, "kind": "negation", "source": "input_toggle_tablet"}
+{"text": "tablet linkshänder", "expect": "input_toggle_tablet_left_handed", "kind": "exact", "source": "input_toggle_tablet_left_handed"}
+{"text": "tablet linkshnäder", "expect": "input_toggle_tablet_left_handed", "kind": "typo", "source": "input_toggle_tablet_left_handed"}
+{"text": "tblet linkshhänder", "expect": "input_toggle_tablet_left_handed", "kind": "typo", "source": "input_toggle_tablet_left_handed"}
+{"text": "bitte tablet linkshännder für mich", "expect": "input_toggle_tablet_left_handed", "kind": "filler", "source": "input_toggle_tablet_left_handed"}
+{"text": "lass tablet linkshänder sein", "expect": null, "kind": "negation", "source": "input_toggle_tablet_left_handed"}
+{"text": "nicht tablet linkshänder", "expect": null, "kind": "negation", "source": "input_toggle_tablet_left_handed"}
+{"text": "mouse", "expect": "input_toggle_tablet_mouse_mode", "kind": "exact", "source": "input_toggle_tablet_mouse_mode"}
+{"text": "muose", "expect": "input_toggle_tablet_mouse_mode", "kind": "typo", "source": "input_toggle_tablet_mouse_mode"}
+{"text": "mosue", "expect": "input_toggle_tablet_mouse_mode", "kind": "typo", "source": "input_toggle_tablet_mouse_mode"}
+{"text": "kannst du mosue bitte", "expect": "input_toggle_tablet_mouse_mode", "kind": "filler", "source": "input_toggle_tablet_mouse_mode"}
+{"text": "bitte kein mouse", "expect": null, "kind": "negation", "source": "input_toggle_tablet_mouse_mode"}
+{"text": "mouse bitte nicht", "expect": null, "kind": "negation", "source": "input_toggle_tablet_mouse_mode"}
+{"text": "ringrichtung", "expect": "input_toggle_tablet_scroll_invert", "kind": "exact", "source": "input_toggle_tablet_scroll_invert"}
+{"text": "ringrichung", "expect": "input_toggle_tablet_scroll_invert", "kind": "typo", "source": "input_toggle_tablet_scroll_invert"}
+{"text": "ringrcihtung", "expect": "input_toggle_tablet_scroll_invert", "kind": "typo", "source": "input_toggle_tablet_scroll_invert"}
+{"text": "schnell ringrcihtung bitte", "expect": "input_toggle_tablet_scroll_invert", "kind": "filler", "source": "input_toggle_tablet_scroll_invert"}
+{"text": "mach ringrichtung nicht", "expect": null, "kind": "negation", "source": "input_toggle_tablet_scroll_invert"}
+{"text": "ich will nicht, dass du ringrichtung", "expect": null, "kind": "negation", "source": "input_toggle_tablet_scroll_invert"}
+{"text": "dsiable", "expect": "input_toggle_touchpad_dwt", "kind": "typo", "source": "input_toggle_touchpad_dwt"}
+{"text": "disbale", "expect": "input_toggle_touchpad_dwt", "kind": "typo", "source": "input_toggle_touchpad_dwt"}
+{"text": "ich will dass du disabble jetzt", "expect": "input_toggle_touchpad_dwt", "kind": "filler", "source": "input_toggle_touchpad_dwt"}
+{"text": "nicht disable", "expect": null, "kind": "negation", "source": "input_toggle_touchpad_dwt"}
+{"text": "lass disable sein", "expect": null, "kind": "negation", "source": "input_toggle_touchpad_dwt"}
+{"text": "touchpad scrollrichtung", "expect": "input_toggle_touchpad_natural_scroll", "kind": "exact", "source": "input_toggle_touchpad_natural_scroll"}
+{"text": "tuchpad scrollrichtung", "expect": "input_toggle_touchpad_natural_scroll", "kind": "typo", "source": "input_toggle_touchpad_natural_scroll"}
+{"text": "touchpaad scrollriichtung", "expect": "input_toggle_touchpad_natural_scroll", "kind": "typo", "source": "input_toggle_touchpad_natural_scroll"}
+{"text": "ich will dass du tochpad scrollrichtung mal", "expect": "input_toggle_touchpad_natural_scroll", "kind": "filler", "source": "input_toggle_touchpad_natural_scroll"}
+{"text": "touchpad scrollrichtung bitte nicht", "expect": null, "kind": "negation", "source": "input_toggle_touchpad_natural_scroll"}
+{"text": "bitte kein touchpad scrollrichtung", "expect": null, "kind": "negation", "source": "input_toggle_touchpad_natural_scroll"}
+{"text": "tap to click", "expect": "input_toggle_touchpad_tap", "kind": "exact", "source": "input_toggle_touchpad_tap"}
+{"text": "tap to clikc", "expect": "input_toggle_touchpad_tap", "kind": "typo", "source": "input_toggle_touchpad_tap"}
+{"text": "ich will dass du tap to clck bitte", "expect": "input_toggle_touchpad_tap", "kind": "filler", "source": "input_toggle_touchpad_tap"}
+{"text": "ich will nicht, dass du tap to click", "expect": null, "kind": "negation", "source": "input_toggle_touchpad_tap"}
+{"text": "mach tap to click nicht", "expect": null, "kind": "negation", "source": "input_toggle_touchpad_tap"}
+{"text": "zeiger springt", "expect": "input_toggle_warp_mouse", "kind": "exact", "source": "input_toggle_warp_mouse"}
+{"text": "zeigr springt", "expect": "input_toggle_warp_mouse", "kind": "typo", "source": "input_toggle_warp_mouse"}
+{"text": "zieger spirngt", "expect": "input_toggle_warp_mouse", "kind": "typo", "source": "input_toggle_warp_mouse"}
+{"text": "kannst du zegier springt für mich", "expect": "input_toggle_warp_mouse", "kind": "filler", "source": "input_toggle_warp_mouse"}
+{"text": "lass zeiger springt sein", "expect": null, "kind": "negation", "source": "input_toggle_warp_mouse"}
+{"text": "nicht zeiger springt", "expect": null, "kind": "negation", "source": "input_toggle_warp_mouse"}
+{"text": "schriftart installieren", "expect": "internal:font_picker", "kind": "exact", "source": "internal:font_picker"}
+{"text": "schhriftart installieeren", "expect": "internal:font_picker", "kind": "typo", "source": "internal:font_picker"}
+{"text": "kannst du scrhiftart installieren mal", "expect": "internal:font_picker", "kind": "filler", "source": "internal:font_picker"}
+{"text": "bitte kein schriftart installieren", "expect": null, "kind": "negation", "source": "internal:font_picker"}
+{"text": "schriftart installieren bitte nicht", "expect": null, "kind": "negation", "source": "internal:font_picker"}
+{"text": "visual", "expect": "internal:launch_niri_canvas", "kind": "exact", "source": "internal:launch_niri_canvas"}
+{"text": "vsual", "expect": "internal:launch_niri_canvas", "kind": "typo", "source": "internal:launch_niri_canvas"}
+{"text": "visula", "expect": "internal:launch_niri_canvas", "kind": "typo", "source": "internal:launch_niri_canvas"}
+{"text": "bitte viusal bitte", "expect": "internal:launch_niri_canvas", "kind": "filler", "source": "internal:launch_niri_canvas"}
+{"text": "mach visual nicht", "expect": null, "kind": "negation", "source": "internal:launch_niri_canvas"}
+{"text": "ich will nicht, dass du visual", "expect": null, "kind": "negation", "source": "internal:launch_niri_canvas"}
+{"text": "check", "expect": "internal:update_check", "kind": "exact", "source": "internal:update_check"}
+{"text": "ceck", "expect": "internal:update_check", "kind": "typo", "source": "internal:update_check"}
+{"text": "chek", "expect": "internal:update_check", "kind": "typo", "source": "internal:update_check"}
+{"text": "mach bitte ceck jetzt", "expect": "internal:update_check", "kind": "filler", "source": "internal:update_check"}
+{"text": "nicht check", "expect": null, "kind": "negation", "source": "internal:update_check"}
+{"text": "lass check sein", "expect": null, "kind": "negation", "source": "internal:update_check"}
+{"text": "verwerfen", "expect": "ledger_rollback", "kind": "exact", "source": "ledger_rollback"}
+{"text": "vewerfen", "expect": "ledger_rollback", "kind": "typo", "source": "ledger_rollback"}
+{"text": "verweren", "expect": "ledger_rollback", "kind": "typo", "source": "ledger_rollback"}
+{"text": "kannst du verrwerfen bitte", "expect": "ledger_rollback", "kind": "filler", "source": "ledger_rollback"}
+{"text": "verwerfen bitte nicht", "expect": null, "kind": "negation", "source": "ledger_rollback"}
+{"text": "bitte kein verwerfen", "expect": null, "kind": "negation", "source": "ledger_rollback"}
+{"text": "sprache", "expect": "locale_set_field", "kind": "exact", "source": "locale_set_field"}
+{"text": "sprahce", "expect": "locale_set_field", "kind": "typo", "source": "locale_set_field"}
+{"text": "sparche", "expect": "locale_set_field", "kind": "typo", "source": "locale_set_field"}
+{"text": "bitte sprcahe bitte", "expect": "locale_set_field", "kind": "filler", "source": "locale_set_field"}
+{"text": "ich will nicht, dass du sprache", "expect": null, "kind": "negation", "source": "locale_set_field"}
+{"text": "mach sprache nicht", "expect": null, "kind": "negation", "source": "locale_set_field"}
+{"text": "mcp hinzufügen", "expect": "mcp_add_server", "kind": "exact", "source": "mcp_add_server"}
+{"text": "mcp hinzufgüen", "expect": "mcp_add_server", "kind": "typo", "source": "mcp_add_server"}
+{"text": "mcp hinzufüegn", "expect": "mcp_add_server", "kind": "typo", "source": "mcp_add_server"}
+{"text": "mach bitte mcp hinufügen jetzt", "expect": "mcp_add_server", "kind": "filler", "source": "mcp_add_server"}
+{"text": "lass mcp hinzufügen sein", "expect": null, "kind": "negation", "source": "mcp_add_server"}
+{"text": "nicht mcp hinzufügen", "expect": null, "kind": "negation", "source": "mcp_add_server"}
+{"text": "mcp server entfernen", "expect": "mcp_remove_server", "kind": "exact", "source": "mcp_remove_server"}
+{"text": "mcp serer entfernen", "expect": "mcp_remove_server", "kind": "typo", "source": "mcp_remove_server"}
+{"text": "mcp seerver entefrnen", "expect": "mcp_remove_server", "kind": "typo", "source": "mcp_remove_server"}
+{"text": "schnell mcp serveer entfernen bitte", "expect": "mcp_remove_server", "kind": "filler", "source": "mcp_remove_server"}
+{"text": "bitte kein mcp server entfernen", "expect": null, "kind": "negation", "source": "mcp_remove_server"}
+{"text": "mcp server entfernen bitte nicht", "expect": null, "kind": "negation", "source": "mcp_remove_server"}
+{"text": "mcp", "expect": "mcp_toggle_server", "kind": "exact", "source": "mcp_toggle_server"}
+{"text": "ich will dass du mcp für mich", "expect": "mcp_toggle_server", "kind": "filler", "source": "mcp_toggle_server"}
+{"text": "mach mcp nicht", "expect": null, "kind": "negation", "source": "mcp_toggle_server"}
+{"text": "ich will nicht, dass du mcp", "expect": null, "kind": "negation", "source": "mcp_toggle_server"}
+{"text": "wlan verbinden", "expect": "network_connect_wifi", "kind": "exact", "source": "network_connect_wifi"}
+{"text": "wlan vrebinden", "expect": "network_connect_wifi", "kind": "typo", "source": "network_connect_wifi"}
+{"text": "wlaan verbindne", "expect": "network_connect_wifi", "kind": "typo", "source": "network_connect_wifi"}
+{"text": "bitte wln verbinden bitte", "expect": "network_connect_wifi", "kind": "filler", "source": "network_connect_wifi"}
+{"text": "nicht wlan verbinden", "expect": null, "kind": "negation", "source": "network_connect_wifi"}
+{"text": "lass wlan verbinden sein", "expect": null, "kind": "negation", "source": "network_connect_wifi"}
+{"text": "netzwerke suchen", "expect": "network_rescan_wifi", "kind": "exact", "source": "network_rescan_wifi"}
+{"text": "netzwerke suchn", "expect": "network_rescan_wifi", "kind": "typo", "source": "network_rescan_wifi"}
+{"text": "netwzerke schen", "expect": "network_rescan_wifi", "kind": "typo", "source": "network_rescan_wifi"}
+{"text": "ich will dass du netzwerke suhen mal", "expect": "network_rescan_wifi", "kind": "filler", "source": "network_rescan_wifi"}
+{"text": "netzwerke suchen bitte nicht", "expect": null, "kind": "negation", "source": "network_rescan_wifi"}
+{"text": "bitte kein netzwerke suchen", "expect": null, "kind": "negation", "source": "network_rescan_wifi"}
+{"text": "bluetooth", "expect": "network_toggle_bluetooth", "kind": "exact", "source": "network_toggle_bluetooth"}
+{"text": "bluetoth", "expect": "network_toggle_bluetooth", "kind": "typo", "source": "network_toggle_bluetooth"}
+{"text": "bluetootth", "expect": "network_toggle_bluetooth", "kind": "typo", "source": "network_toggle_bluetooth"}
+{"text": "mach bitte bluetoth bitte", "expect": "network_toggle_bluetooth", "kind": "filler", "source": "network_toggle_bluetooth"}
+{"text": "ich will nicht, dass du bluetooth", "expect": null, "kind": "negation", "source": "network_toggle_bluetooth"}
+{"text": "mach bluetooth nicht", "expect": null, "kind": "negation", "source": "network_toggle_bluetooth"}
+{"text": "wlan", "expect": "network_toggle_wifi", "kind": "exact", "source": "network_toggle_wifi"}
+{"text": "wllan", "expect": "network_toggle_wifi", "kind": "typo", "source": "network_toggle_wifi"}
+{"text": "mach bitte wln für mich", "expect": "network_toggle_wifi", "kind": "filler", "source": "network_toggle_wifi"}
+{"text": "lass wlan sein", "expect": null, "kind": "negation", "source": "network_toggle_wifi"}
+{"text": "nicht wlan", "expect": null, "kind": "negation", "source": "network_toggle_wifi"}
+{"text": "animations tempo", "expect": "niri_anim_set_slowdown", "kind": "exact", "source": "niri_anim_set_slowdown"}
+{"text": "animations tepmo", "expect": "niri_anim_set_slowdown", "kind": "typo", "source": "niri_anim_set_slowdown"}
+{"text": "anmiations temop", "expect": "niri_anim_set_slowdown", "kind": "typo", "source": "niri_anim_set_slowdown"}
+{"text": "kannst du animmations tempo bitte", "expect": "niri_anim_set_slowdown", "kind": "filler", "source": "niri_anim_set_slowdown"}
+{"text": "bitte kein animations tempo", "expect": null, "kind": "negation", "source": "niri_anim_set_slowdown"}
+{"text": "animations tempo bitte nicht", "expect": null, "kind": "negation", "source": "niri_anim_set_slowdown"}
+{"text": "animationen umschalten", "expect": "niri_anim_toggle", "kind": "exact", "source": "niri_anim_toggle"}
+{"text": "animatinoen umschalten", "expect": "niri_anim_toggle", "kind": "typo", "source": "niri_anim_toggle"}
+{"text": "animaationen umschaltten", "expect": "niri_anim_toggle", "kind": "typo", "source": "niri_anim_toggle"}
+{"text": "ich will dass du animationeen umschalten für mich", "expect": "niri_anim_toggle", "kind": "filler", "source": "niri_anim_toggle"}
+{"text": "mach animationen umschalten nicht", "expect": null, "kind": "negation", "source": "niri_anim_toggle"}
+{"text": "ich will nicht, dass du animationen umschalten", "expect": null, "kind": "negation", "source": "niri_anim_toggle"}
+{"text": "inactive", "expect": "niri_blur_set_opacity", "kind": "exact", "source": "niri_blur_set_opacity"}
+{"text": "ianctive", "expect": "niri_blur_set_opacity", "kind": "typo", "source": "niri_blur_set_opacity"}
+{"text": "inactvie", "expect": "niri_blur_set_opacity", "kind": "typo", "source": "niri_blur_set_opacity"}
+{"text": "ich will dass du inactivve mal", "expect": "niri_blur_set_opacity", "kind": "filler", "source": "niri_blur_set_opacity"}
+{"text": "nicht inactive", "expect": null, "kind": "negation", "source": "niri_blur_set_opacity"}
+{"text": "lass inactive sein", "expect": null, "kind": "negation", "source": "niri_blur_set_opacity"}
+{"text": "blur", "expect": "niri_blur_set_param", "kind": "exact", "source": "niri_blur_set_param"}
+{"text": "bluur", "expect": "niri_blur_set_param", "kind": "typo", "source": "niri_blur_set_param"}
+{"text": "bllur", "expect": "niri_blur_set_param", "kind": "typo", "source": "niri_blur_set_param"}
+{"text": "bitte blru für mich", "expect": "niri_blur_set_param", "kind": "filler", "source": "niri_blur_set_param"}
+{"text": "blur bitte nicht", "expect": null, "kind": "negation", "source": "niri_blur_set_param"}
+{"text": "bitte kein blur", "expect": null, "kind": "negation", "source": "niri_blur_set_param"}
+{"text": "background", "expect": "niri_blur_toggle", "kind": "exact", "source": "niri_blur_toggle"}
+{"text": "backgronud", "expect": "niri_blur_toggle", "kind": "typo", "source": "niri_blur_toggle"}
+{"text": "bakground", "expect": "niri_blur_toggle", "kind": "typo", "source": "niri_blur_toggle"}
+{"text": "ich will dass du backgruond bitte", "expect": "niri_blur_toggle", "kind": "filler", "source": "niri_blur_toggle"}
+{"text": "ich will nicht, dass du background", "expect": null, "kind": "negation", "source": "niri_blur_toggle"}
+{"text": "mach background nicht", "expect": null, "kind": "negation", "source": "niri_blur_toggle"}
+{"text": "fokusfarbe", "expect": "niri_focus_set_color", "kind": "exact", "source": "niri_focus_set_color"}
+{"text": "fkousfarbe", "expect": "niri_focus_set_color", "kind": "typo", "source": "niri_focus_set_color"}
+{"text": "foksfarbe", "expect": "niri_focus_set_color", "kind": "typo", "source": "niri_focus_set_color"}
+{"text": "ich will dass du fkousfarbe jetzt", "expect": "niri_focus_set_color", "kind": "filler", "source": "niri_focus_set_color"}
+{"text": "lass fokusfarbe sein", "expect": null, "kind": "negation", "source": "niri_focus_set_color"}
+{"text": "nicht fokusfarbe", "expect": null, "kind": "negation", "source": "niri_focus_set_color"}
+{"text": "farbverlauf farbe", "expect": "niri_focus_set_gradient", "kind": "exact", "source": "niri_focus_set_gradient"}
+{"text": "farbverlauuf farbe", "expect": "niri_focus_set_gradient", "kind": "typo", "source": "niri_focus_set_gradient"}
+{"text": "farbverluaf faarbe", "expect": "niri_focus_set_gradient", "kind": "typo", "source": "niri_focus_set_gradient"}
+{"text": "schnell farbverlauf fabre für mich", "expect": "niri_focus_set_gradient", "kind": "filler", "source": "niri_focus_set_gradient"}
+{"text": "bitte kein farbverlauf farbe", "expect": null, "kind": "negation", "source": "niri_focus_set_gradient"}
+{"text": "farbverlauf farbe bitte nicht", "expect": null, "kind": "negation", "source": "niri_focus_set_gradient"}
+{"text": "ring", "expect": "niri_focus_set_width", "kind": "exact", "source": "niri_focus_set_width"}
+{"text": "rign", "expect": "niri_focus_set_width", "kind": "typo", "source": "niri_focus_set_width"}
+{"text": "mach bitte riing für mich", "expect": "niri_focus_set_width", "kind": "filler", "source": "niri_focus_set_width"}
+{"text": "mach ring nicht", "expect": null, "kind": "negation", "source": "niri_focus_set_width"}
+{"text": "ich will nicht, dass du ring", "expect": null, "kind": "negation", "source": "niri_focus_set_width"}
+{"text": "sync", "expect": "niri_focus_sync_theme", "kind": "exact", "source": "niri_focus_sync_theme"}
+{"text": "sycn", "expect": "niri_focus_sync_theme", "kind": "typo", "source": "niri_focus_sync_theme"}
+{"text": "snc", "expect": "niri_focus_sync_theme", "kind": "typo", "source": "niri_focus_sync_theme"}
+{"text": "schnell sycn mal", "expect": "niri_focus_sync_theme", "kind": "filler", "source": "niri_focus_sync_theme"}
+{"text": "nicht sync", "expect": null, "kind": "negation", "source": "niri_focus_sync_theme"}
+{"text": "lass sync sein", "expect": null, "kind": "negation", "source": "niri_focus_sync_theme"}
+{"text": "farbverlauf aktivieren", "expect": "niri_focus_toggle_gradient", "kind": "exact", "source": "niri_focus_toggle_gradient"}
+{"text": "fabverlauf aktivieren", "expect": "niri_focus_toggle_gradient", "kind": "typo", "source": "niri_focus_toggle_gradient"}
+{"text": "farbverlafu atkivieren", "expect": "niri_focus_toggle_gradient", "kind": "typo", "source": "niri_focus_toggle_gradient"}
+{"text": "schnell farbverlauf aktiiveren bitte", "expect": "niri_focus_toggle_gradient", "kind": "filler", "source": "niri_focus_toggle_gradient"}
+{"text": "farbverlauf aktivieren bitte nicht", "expect": null, "kind": "negation", "source": "niri_focus_toggle_gradient"}
+{"text": "bitte kein farbverlauf aktivieren", "expect": null, "kind": "negation", "source": "niri_focus_toggle_gradient"}
+{"text": "center", "expect": "niri_set_center_focus", "kind": "exact", "source": "niri_set_center_focus"}
+{"text": "centeer", "expect": "niri_set_center_focus", "kind": "typo", "source": "niri_set_center_focus"}
+{"text": "ceter", "expect": "niri_set_center_focus", "kind": "typo", "source": "niri_set_center_focus"}
+{"text": "bitte cneter bitte", "expect": "niri_set_center_focus", "kind": "filler", "source": "niri_set_center_focus"}
+{"text": "ich will nicht, dass du center", "expect": null, "kind": "negation", "source": "niri_set_center_focus"}
+{"text": "mach center nicht", "expect": null, "kind": "negation", "source": "niri_set_center_focus"}
+{"text": "default", "expect": "niri_set_col_width", "kind": "exact", "source": "niri_set_col_width"}
+{"text": "defalt", "expect": "niri_set_col_width", "kind": "typo", "source": "niri_set_col_width"}
+{"text": "defualt", "expect": "niri_set_col_width", "kind": "typo", "source": "niri_set_col_width"}
+{"text": "schnell deafult mal", "expect": "niri_set_col_width", "kind": "filler", "source": "niri_set_col_width"}
+{"text": "lass default sein", "expect": null, "kind": "negation", "source": "niri_set_col_width"}
+{"text": "nicht default", "expect": null, "kind": "negation", "source": "niri_set_col_width"}
+{"text": "window", "expect": "niri_set_corner_radius", "kind": "exact", "source": "niri_set_corner_radius"}
+{"text": "widnow", "expect": "niri_set_corner_radius", "kind": "typo", "source": "niri_set_corner_radius"}
+{"text": "wnidow", "expect": "niri_set_corner_radius", "kind": "typo", "source": "niri_set_corner_radius"}
+{"text": "kannst du widow für mich", "expect": "niri_set_corner_radius", "kind": "filler", "source": "niri_set_corner_radius"}
+{"text": "bitte kein window", "expect": null, "kind": "negation", "source": "niri_set_corner_radius"}
+{"text": "window bitte nicht", "expect": null, "kind": "negation", "source": "niri_set_corner_radius"}
+{"text": "abstand", "expect": "niri_set_gaps", "kind": "exact", "source": "niri_set_gaps"}
+{"text": "abstnad", "expect": "niri_set_gaps", "kind": "typo", "source": "niri_set_gaps"}
+{"text": "abstadn", "expect": "niri_set_gaps", "kind": "typo", "source": "niri_set_gaps"}
+{"text": "bitte abtsand jetzt", "expect": "niri_set_gaps", "kind": "filler", "source": "niri_set_gaps"}
+{"text": "mach abstand nicht", "expect": null, "kind": "negation", "source": "niri_set_gaps"}
+{"text": "ich will nicht, dass du abstand", "expect": null, "kind": "negation", "source": "niri_set_gaps"}
+{"text": "overview", "expect": "niri_set_overview_zoom", "kind": "exact", "source": "niri_set_overview_zoom"}
+{"text": "oveerview", "expect": "niri_set_overview_zoom", "kind": "typo", "source": "niri_set_overview_zoom"}
+{"text": "ovreview", "expect": "niri_set_overview_zoom", "kind": "typo", "source": "niri_set_overview_zoom"}
+{"text": "kannst du overviiew mal", "expect": "niri_set_overview_zoom", "kind": "filler", "source": "niri_set_overview_zoom"}
+{"text": "nicht overview", "expect": null, "kind": "negation", "source": "niri_set_overview_zoom"}
+{"text": "lass overview sein", "expect": null, "kind": "negation", "source": "niri_set_overview_zoom"}
+{"text": "softness", "expect": "niri_set_shadow", "kind": "exact", "source": "niri_set_shadow"}
+{"text": "sooftness", "expect": "niri_set_shadow", "kind": "typo", "source": "niri_set_shadow"}
+{"text": "softnss", "expect": "niri_set_shadow", "kind": "typo", "source": "niri_set_shadow"}
+{"text": "schnell softenss für mich", "expect": "niri_set_shadow", "kind": "filler", "source": "niri_set_shadow"}
+{"text": "softness bitte nicht", "expect": null, "kind": "negation", "source": "niri_set_shadow"}
+{"text": "bitte kein softness", "expect": null, "kind": "negation", "source": "niri_set_shadow"}
+{"text": "fokusrahmen", "expect": "niri_toggle_focus_ring", "kind": "exact", "source": "niri_toggle_focus_ring"}
+{"text": "fokursahmen", "expect": "niri_toggle_focus_ring", "kind": "typo", "source": "niri_toggle_focus_ring"}
+{"text": "foksurahmen", "expect": "niri_toggle_focus_ring", "kind": "typo", "source": "niri_toggle_focus_ring"}
+{"text": "kannst du foksrahmen mal", "expect": "niri_toggle_focus_ring", "kind": "filler", "source": "niri_toggle_focus_ring"}
+{"text": "ich will nicht, dass du fokusrahmen", "expect": null, "kind": "negation", "source": "niri_toggle_focus_ring"}
+{"text": "mach fokusrahmen nicht", "expect": null, "kind": "negation", "source": "niri_toggle_focus_ring"}
+{"text": "windwo", "expect": "niri_toggle_shadows", "kind": "typo", "source": "niri_toggle_shadows"}
+{"text": "winddow", "expect": "niri_toggle_shadows", "kind": "typo", "source": "niri_toggle_shadows"}
+{"text": "ich will dass du wndow bitte", "expect": "niri_toggle_shadows", "kind": "filler", "source": "niri_toggle_shadows"}
+{"text": "lass window sein", "expect": null, "kind": "negation", "source": "niri_toggle_shadows"}
+{"text": "nicht window", "expect": null, "kind": "negation", "source": "niri_toggle_shadows"}
+{"text": "hotkey", "expect": "niri_toggle_skip_overlay", "kind": "exact", "source": "niri_toggle_skip_overlay"}
+{"text": "htkey", "expect": "niri_toggle_skip_overlay", "kind": "typo", "source": "niri_toggle_skip_overlay"}
+{"text": "hootkey", "expect": "niri_toggle_skip_overlay", "kind": "typo", "source": "niri_toggle_skip_overlay"}
+{"text": "schnell hotey für mich", "expect": "niri_toggle_skip_overlay", "kind": "filler", "source": "niri_toggle_skip_overlay"}
+{"text": "bitte kein hotkey", "expect": null, "kind": "negation", "source": "niri_toggle_skip_overlay"}
+{"text": "hotkey bitte nicht", "expect": null, "kind": "negation", "source": "niri_toggle_skip_overlay"}
+{"text": "speicher freigeben", "expect": "nix_gc", "kind": "exact", "source": "nix_gc"}
+{"text": "spicher freigeben", "expect": "nix_gc", "kind": "typo", "source": "nix_gc"}
+{"text": "speicehr freigebn", "expect": "nix_gc", "kind": "typo", "source": "nix_gc"}
+{"text": "mach bitte speichre freigeben für mich", "expect": "nix_gc", "kind": "filler", "source": "nix_gc"}
+{"text": "mach speicher freigeben nicht", "expect": null, "kind": "negation", "source": "nix_gc"}
+{"text": "ich will nicht, dass du speicher freigeben", "expect": null, "kind": "negation", "source": "nix_gc"}
+{"text": "kannst du syync jetzt", "expect": "notes_sync_now", "kind": "filler", "source": "notes_sync_now"}
+{"text": "test benachrichtigung", "expect": "notify_test", "kind": "exact", "source": "notify_test"}
+{"text": "test benachrichtigugn", "expect": "notify_test", "kind": "typo", "source": "notify_test"}
+{"text": "tesst benachricthigung", "expect": "notify_test", "kind": "typo", "source": "notify_test"}
+{"text": "ich will dass du test benachricchtigung bitte", "expect": "notify_test", "kind": "filler", "source": "notify_test"}
+{"text": "test benachrichtigung bitte nicht", "expect": null, "kind": "negation", "source": "notify_test"}
+{"text": "bitte kein test benachrichtigung", "expect": null, "kind": "negation", "source": "notify_test"}
+{"text": "notizen öffnen", "expect": "open_balonix_space", "kind": "exact", "source": "open_balonix_space"}
+{"text": "notizen öfffnen", "expect": "open_balonix_space", "kind": "typo", "source": "open_balonix_space"}
+{"text": "notiezn öffenn", "expect": "open_balonix_space", "kind": "typo", "source": "open_balonix_space"}
+{"text": "kannst du notizeen öffnen bitte", "expect": "open_balonix_space", "kind": "filler", "source": "open_balonix_space"}
+{"text": "ich will nicht, dass du notizen öffnen", "expect": null, "kind": "negation", "source": "open_balonix_space"}
+{"text": "mach notizen öffnen nicht", "expect": null, "kind": "negation", "source": "open_balonix_space"}
+{"text": "konfiguration bearbeiten", "expect": "open_config", "kind": "exact", "source": "open_config"}
+{"text": "konfiguration bearbeitne", "expect": "open_config", "kind": "typo", "source": "open_config"}
+{"text": "konfiguratiion bearbeietn", "expect": "open_config", "kind": "typo", "source": "open_config"}
+{"text": "bitte konfiguration beabreiten für mich", "expect": "open_config", "kind": "filler", "source": "open_config"}
+{"text": "lass konfiguration bearbeiten sein", "expect": null, "kind": "negation", "source": "open_config"}
+{"text": "nicht konfiguration bearbeiten", "expect": null, "kind": "negation", "source": "open_config"}
+{"text": "print", "expect": "printer_open_cups", "kind": "exact", "source": "printer_open_cups"}
+{"text": "pint", "expect": "printer_open_cups", "kind": "typo", "source": "printer_open_cups"}
+{"text": "priint", "expect": "printer_open_cups", "kind": "typo", "source": "printer_open_cups"}
+{"text": "kannst du pritn jetzt", "expect": "printer_open_cups", "kind": "filler", "source": "printer_open_cups"}
+{"text": "bitte kein print", "expect": null, "kind": "negation", "source": "printer_open_cups"}
+{"text": "print bitte nicht", "expect": null, "kind": "negation", "source": "printer_open_cups"}
+{"text": "datei drucken", "expect": "printer_print_file", "kind": "exact", "source": "printer_print_file"}
+{"text": "daeti drucken", "expect": "printer_print_file", "kind": "typo", "source": "printer_print_file"}
+{"text": "dati druckne", "expect": "printer_print_file", "kind": "typo", "source": "printer_print_file"}
+{"text": "bitte daeti drucken mal", "expect": "printer_print_file", "kind": "filler", "source": "printer_print_file"}
+{"text": "mach datei drucken nicht", "expect": null, "kind": "negation", "source": "printer_print_file"}
+{"text": "ich will nicht, dass du datei drucken", "expect": null, "kind": "negation", "source": "printer_print_file"}
+{"text": "testseite", "expect": "printer_print_test", "kind": "exact", "source": "printer_print_test"}
+{"text": "testseiet", "expect": "printer_print_test", "kind": "typo", "source": "printer_print_test"}
+{"text": "testsetie", "expect": "printer_print_test", "kind": "typo", "source": "printer_print_test"}
+{"text": "mach bitte tstseite mal", "expect": "printer_print_test", "kind": "filler", "source": "printer_print_test"}
+{"text": "nicht testseite", "expect": null, "kind": "negation", "source": "printer_print_test"}
+{"text": "lass testseite sein", "expect": null, "kind": "negation", "source": "printer_print_test"}
+{"text": "standarddrucker", "expect": "printer_set_default", "kind": "exact", "source": "printer_set_default"}
+{"text": "standardddrucker", "expect": "printer_set_default", "kind": "typo", "source": "printer_set_default"}
+{"text": "standardducker", "expect": "printer_set_default", "kind": "typo", "source": "printer_set_default"}
+{"text": "ich will dass du standaarddrucker bitte", "expect": "printer_set_default", "kind": "filler", "source": "printer_set_default"}
+{"text": "standarddrucker bitte nicht", "expect": null, "kind": "negation", "source": "printer_set_default"}
+{"text": "bitte kein standarddrucker", "expect": null, "kind": "negation", "source": "printer_set_default"}
+{"text": "add", "expect": "privacy_add_app", "kind": "exact", "source": "privacy_add_app"}
+{"text": "bitte add für mich", "expect": "privacy_add_app", "kind": "filler", "source": "privacy_add_app"}
+{"text": "ich will nicht, dass du add", "expect": null, "kind": "negation", "source": "privacy_add_app"}
+{"text": "mach add nicht", "expect": null, "kind": "negation", "source": "privacy_add_app"}
+{"text": "zwischenablage löschen", "expect": "privacy_clear_clipboard", "kind": "exact", "source": "privacy_clear_clipboard"}
+{"text": "zwischenablage löcshen", "expect": "privacy_clear_clipboard", "kind": "typo", "source": "privacy_clear_clipboard"}
+{"text": "zwischenbalage löcshen", "expect": "privacy_clear_clipboard", "kind": "typo", "source": "privacy_clear_clipboard"}
+{"text": "bitte ziwschenablage löschen für mich", "expect": "privacy_clear_clipboard", "kind": "filler", "source": "privacy_clear_clipboard"}
+{"text": "lass zwischenablage löschen sein", "expect": null, "kind": "negation", "source": "privacy_clear_clipboard"}
+{"text": "nicht zwischenablage löschen", "expect": null, "kind": "negation", "source": "privacy_clear_clipboard"}
+{"text": "privacy block out", "expect": "privacy_toggle_app", "kind": "exact", "source": "privacy_toggle_app"}
+{"text": "pirvacy block out", "expect": "privacy_toggle_app", "kind": "typo", "source": "privacy_toggle_app"}
+{"text": "pivacy bloock out", "expect": "privacy_toggle_app", "kind": "typo", "source": "privacy_toggle_app"}
+{"text": "schnell privvacy block out jetzt", "expect": "privacy_toggle_app", "kind": "filler", "source": "privacy_toggle_app"}
+{"text": "bitte kein privacy block out", "expect": null, "kind": "negation", "source": "privacy_toggle_app"}
+{"text": "privacy block out bitte nicht", "expect": null, "kind": "negation", "source": "privacy_toggle_app"}
+{"text": "apply", "expect": "rebuild_start", "kind": "exact", "source": "rebuild_start"}
+{"text": "appyl", "expect": "rebuild_start", "kind": "typo", "source": "rebuild_start"}
+{"text": "aply", "expect": "rebuild_start", "kind": "typo", "source": "rebuild_start"}
+{"text": "schnell appply für mich", "expect": "rebuild_start", "kind": "filler", "source": "rebuild_start"}
+{"text": "mach apply nicht", "expect": null, "kind": "negation", "source": "rebuild_start"}
+{"text": "ich will nicht, dass du apply", "expect": null, "kind": "negation", "source": "rebuild_start"}
+{"text": "generation zurück", "expect": "rollback_generation", "kind": "exact", "source": "rollback_generation"}
+{"text": "generation zurücck", "expect": "rollback_generation", "kind": "typo", "source": "rollback_generation"}
+{"text": "genreation zuürck", "expect": "rollback_generation", "kind": "typo", "source": "rollback_generation"}
+{"text": "schnell geenration zurück bitte", "expect": "rollback_generation", "kind": "filler", "source": "rollback_generation"}
+{"text": "nicht generation zurück", "expect": null, "kind": "negation", "source": "rollback_generation"}
+{"text": "lass generation zurück sein", "expect": null, "kind": "negation", "source": "rollback_generation"}
+{"text": "restore", "expect": "rollback_start", "kind": "exact", "source": "rollback_start"}
+{"text": "restoore", "expect": "rollback_start", "kind": "typo", "source": "rollback_start"}
+{"text": "rsetore", "expect": "rollback_start", "kind": "typo", "source": "rollback_start"}
+{"text": "kannst du rstore bitte", "expect": "rollback_start", "kind": "filler", "source": "rollback_start"}
+{"text": "restore bitte nicht", "expect": null, "kind": "negation", "source": "rollback_start"}
+{"text": "bitte kein restore", "expect": null, "kind": "negation", "source": "rollback_start"}
+{"text": "secret scan", "expect": "security_secret_scan", "kind": "exact", "source": "security_secret_scan"}
+{"text": "secret sacn", "expect": "security_secret_scan", "kind": "typo", "source": "security_secret_scan"}
+{"text": "sceret scna", "expect": "security_secret_scan", "kind": "typo", "source": "security_secret_scan"}
+{"text": "schnell secert scan jetzt", "expect": "security_secret_scan", "kind": "filler", "source": "security_secret_scan"}
+{"text": "ich will nicht, dass du secret scan", "expect": null, "kind": "negation", "source": "security_secret_scan"}
+{"text": "mach secret scan nicht", "expect": null, "kind": "negation", "source": "security_secret_scan"}
+{"text": "sitzung wiederherstellen", "expect": "session_restore_toggle", "kind": "exact", "source": "session_restore_toggle"}
+{"text": "sitzung wiederhherstellen", "expect": "session_restore_toggle", "kind": "typo", "source": "session_restore_toggle"}
+{"text": "sitzug wiederherstllen", "expect": "session_restore_toggle", "kind": "typo", "source": "session_restore_toggle"}
+{"text": "schnell sitzung wiederherstelln mal", "expect": "session_restore_toggle", "kind": "filler", "source": "session_restore_toggle"}
+{"text": "lass sitzung wiederherstellen sein", "expect": null, "kind": "negation", "source": "session_restore_toggle"}
+{"text": "nicht sitzung wiederherstellen", "expect": null, "kind": "negation", "source": "session_restore_toggle"}
+{"text": "shell neu laden", "expect": "shell_reload", "kind": "exact", "source": "shell_reload"}
+{"text": "shell neu laedn", "expect": "shell_reload", "kind": "typo", "source": "shell_reload"}
+{"text": "shell neu ldaen", "expect": "shell_reload", "kind": "typo", "source": "shell_reload"}
+{"text": "mach bitte shell neu ladne jetzt", "expect": "shell_reload", "kind": "filler", "source": "shell_reload"}
+{"text": "bitte kein shell neu laden", "expect": null, "kind": "negation", "source": "shell_reload"}
+{"text": "shell neu laden bitte nicht", "expect": null, "kind": "negation", "source": "shell_reload"}
+{"text": "ssh key kopieren", "expect": "ssh_copy_key", "kind": "exact", "source": "ssh_copy_key"}
+{"text": "ssh key kpoieren", "expect": "ssh_copy_key", "kind": "typo", "source": "ssh_copy_key"}
+{"text": "kannst du ssh key kopierren mal", "expect": "ssh_copy_key", "kind": "filler", "source": "ssh_copy_key"}
+{"text": "mach ssh key kopieren nicht", "expect": null, "kind": "negation", "source": "ssh_copy_key"}
+{"text": "ich will nicht, dass du ssh key kopieren", "expect": null, "kind": "negation", "source": "ssh_copy_key"}
+{"text": "ssh schlüssel", "expect": "ssh_generate_key", "kind": "exact", "source": "ssh_generate_key"}
+{"text": "ssh schüssel", "expect": "ssh_generate_key", "kind": "typo", "source": "ssh_generate_key"}
+{"text": "bitte ssh shlüssel jetzt", "expect": "ssh_generate_key", "kind": "filler", "source": "ssh_generate_key"}
+{"text": "nicht ssh schlüssel", "expect": null, "kind": "negation", "source": "ssh_generate_key"}
+{"text": "lass ssh schlüssel sein", "expect": null, "kind": "negation", "source": "ssh_generate_key"}
+{"text": "sitzung vorschau", "expect": "test_session_restore", "kind": "exact", "source": "test_session_restore"}
+{"text": "sitzung vorscau", "expect": "test_session_restore", "kind": "typo", "source": "test_session_restore"}
+{"text": "stizung vrschau", "expect": "test_session_restore", "kind": "typo", "source": "test_session_restore"}
+{"text": "bitte sitzung vorscau jetzt", "expect": "test_session_restore", "kind": "filler", "source": "test_session_restore"}
+{"text": "sitzung vorschau bitte nicht", "expect": null, "kind": "negation", "source": "test_session_restore"}
+{"text": "bitte kein sitzung vorschau", "expect": null, "kind": "negation", "source": "test_session_restore"}
+{"text": "new", "expect": "theme_random", "kind": "exact", "source": "theme_random"}
+{"text": "mach bitte new jetzt", "expect": "theme_random", "kind": "filler", "source": "theme_random"}
+{"text": "ich will nicht, dass du new", "expect": null, "kind": "negation", "source": "theme_random"}
+{"text": "mach new nicht", "expect": null, "kind": "negation", "source": "theme_random"}
+{"text": "mauszeiger", "expect": "theme_set_cursor_size", "kind": "exact", "source": "theme_set_cursor_size"}
+{"text": "mauszzeiger", "expect": "theme_set_cursor_size", "kind": "typo", "source": "theme_set_cursor_size"}
+{"text": "mauszeigeer", "expect": "theme_set_cursor_size", "kind": "typo", "source": "theme_set_cursor_size"}
+{"text": "bitte mauszeigger mal", "expect": "theme_set_cursor_size", "kind": "filler", "source": "theme_set_cursor_size"}
+{"text": "lass mauszeiger sein", "expect": null, "kind": "negation", "source": "theme_set_cursor_size"}
+{"text": "nicht mauszeiger", "expect": null, "kind": "negation", "source": "theme_set_cursor_size"}
+{"text": "pointer", "expect": "theme_set_cursor_theme", "kind": "exact", "source": "theme_set_cursor_theme"}
+{"text": "poiter", "expect": "theme_set_cursor_theme", "kind": "typo", "source": "theme_set_cursor_theme"}
+{"text": "pointr", "expect": "theme_set_cursor_theme", "kind": "typo", "source": "theme_set_cursor_theme"}
+{"text": "bitte poiner für mich", "expect": "theme_set_cursor_theme", "kind": "filler", "source": "theme_set_cursor_theme"}
+{"text": "bitte kein pointer", "expect": null, "kind": "negation", "source": "theme_set_cursor_theme"}
+{"text": "pointer bitte nicht", "expect": null, "kind": "negation", "source": "theme_set_cursor_theme"}
+{"text": "schrift", "expect": "theme_set_font", "kind": "exact", "source": "theme_set_font"}
+{"text": "schift", "expect": "theme_set_font", "kind": "typo", "source": "theme_set_font"}
+{"text": "schritf", "expect": "theme_set_font", "kind": "typo", "source": "theme_set_font"}
+{"text": "mach bitte schrfit bitte", "expect": "theme_set_font", "kind": "filler", "source": "theme_set_font"}
+{"text": "mach schrift nicht", "expect": null, "kind": "negation", "source": "theme_set_font"}
+{"text": "ich will nicht, dass du schrift", "expect": null, "kind": "negation", "source": "theme_set_font"}
+{"text": "font", "expect": "theme_set_font_size", "kind": "exact", "source": "theme_set_font_size"}
+{"text": "fnt", "expect": "theme_set_font_size", "kind": "typo", "source": "theme_set_font_size"}
+{"text": "foont", "expect": "theme_set_font_size", "kind": "typo", "source": "theme_set_font_size"}
+{"text": "bitte fnot jetzt", "expect": "theme_set_font_size", "kind": "filler", "source": "theme_set_font_size"}
+{"text": "nicht font", "expect": null, "kind": "negation", "source": "theme_set_font_size"}
+{"text": "lass font sein", "expect": null, "kind": "negation", "source": "theme_set_font_size"}
+{"text": "dunkel", "expect": "theme_set_scheme", "kind": "exact", "source": "theme_set_scheme"}
+{"text": "dunkle", "expect": "theme_set_scheme", "kind": "typo", "source": "theme_set_scheme"}
+{"text": "dnukel", "expect": "theme_set_scheme", "kind": "typo", "source": "theme_set_scheme"}
+{"text": "mach bitte dunkl mal", "expect": "theme_set_scheme", "kind": "filler", "source": "theme_set_scheme"}
+{"text": "dunkel bitte nicht", "expect": null, "kind": "negation", "source": "theme_set_scheme"}
+{"text": "bitte kein dunkel", "expect": null, "kind": "negation", "source": "theme_set_scheme"}
+{"text": "coor", "expect": "theme_toggle", "kind": "typo", "source": "theme_toggle"}
+{"text": "mach bitte coolr mal", "expect": "theme_toggle", "kind": "filler", "source": "theme_toggle"}
+{"text": "ich will nicht, dass du color", "expect": null, "kind": "negation", "source": "theme_toggle"}
+{"text": "mach color nicht", "expect": null, "kind": "negation", "source": "theme_toggle"}
+{"text": "change", "expect": "theme_waypaper", "kind": "exact", "source": "theme_waypaper"}
+{"text": "chane", "expect": "theme_waypaper", "kind": "typo", "source": "theme_waypaper"}
+{"text": "chage", "expect": "theme_waypaper", "kind": "typo", "source": "theme_waypaper"}
+{"text": "mach bitte chnge für mich", "expect": "theme_waypaper", "kind": "filler", "source": "theme_waypaper"}
+{"text": "lass change sein", "expect": null, "kind": "negation", "source": "theme_waypaper"}
+{"text": "nicht change", "expect": null, "kind": "negation", "source": "theme_waypaper"}
+{"text": "vpn", "expect": "vpn_toggle", "kind": "exact", "source": "vpn_toggle"}
+{"text": "bitte vpn für mich", "expect": "vpn_toggle", "kind": "filler", "source": "vpn_toggle"}
+{"text": "bitte kein vpn", "expect": null, "kind": "negation", "source": "vpn_toggle"}
+{"text": "vpn bitte nicht", "expect": null, "kind": "negation", "source": "vpn_toggle"}
+{"text": "wie laut ist der ton gerade", "expect": null, "kind": "question"}
+{"text": "welche helligkeit habe ich eingestellt", "expect": null, "kind": "question"}
+{"text": "ist das wlan an oder aus", "expect": null, "kind": "question"}
+{"text": "warum ist der bildschirm so dunkel", "expect": null, "kind": "question"}
+{"text": "was war die letzte generation", "expect": null, "kind": "question"}
+{"text": "wie viel speicher ist noch frei", "expect": null, "kind": "question"}
+{"text": "welche tastatur habe ich", "expect": null, "kind": "question"}
+{"text": "ist bluetooth verbunden", "expect": null, "kind": "question"}
+{"text": "wie ist das wetter in berlin", "expect": null, "kind": "question"}
+{"text": "wie warm ist die cpu", "expect": null, "kind": "question"}
+{"text": "was habe ich gestern gemacht", "expect": null, "kind": "question"}
+{"text": "welche pakete sind installiert", "expect": null, "kind": "question"}

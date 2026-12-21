@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# ── BalonixOS Agentic Desktop Engine (`balo-engine`) ──────────────────────
+set -euo pipefail
+
+REPO_DIR="$HOME/balonixOS"
+if [ ! -d "$REPO_DIR" ]; then
+    REPO_DIR="/etc/balonix"
+fi
+
+export PYTHONPATH="$REPO_DIR/system/llm-agent:${PYTHONPATH:-}"
+exec python3 -m balo_engine.cli "$@"

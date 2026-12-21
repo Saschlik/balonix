@@ -1,0 +1,859 @@
+{
+  "$comment": "Overlay für den Aktions-Katalog (ADR-0010). Gewinnt gegen die Heuristik in catalog.py. $extra = Fähigkeiten OHNE Backend-Aktion (executor=live). Alles andere muss als Aktion in pages/*.py existieren, sonst schlägt --check fehl.",
+  "version": 2,
+  "$extra": {
+    "audio_set_volume": {
+      "domain": "audio.output",
+      "talent": "BinauralArtisan",
+      "tier": "live",
+      "zone": "green",
+      "executor": "live",
+      "title": {
+        "en": "Set volume",
+        "de": "Lautstärke setzen"
+      },
+      "phrases": [
+        "lauter",
+        "leiser",
+        "lautstärke",
+        "ton",
+        "volume",
+        "sound",
+        "krach",
+        "leiser machen",
+        "ton aus",
+        "aufdrehen"
+      ],
+      "args": [
+        {
+          "name": "percent",
+          "type": "int",
+          "min": 0,
+          "max": 100,
+          "unit": "%"
+        }
+      ]
+    },
+    "display_set_brightness": {
+      "domain": "display.monitors",
+      "talent": "SpaceShaper",
+      "tier": "live",
+      "zone": "green",
+      "executor": "live",
+      "title": {
+        "en": "Brightness",
+        "de": "Helligkeit"
+      },
+      "phrases": [
+        "heller",
+        "dunkler",
+        "helligkeit",
+        "brightness",
+        "bildschirm hell",
+        "display dunkel"
+      ],
+      "args": [
+        {
+          "name": "percent",
+          "type": "int",
+          "min": 0,
+          "max": 100,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  "audio_cycle_source": {
+    "phrases": [
+      "nächstes mikrofon",
+      "mikrofon wechseln",
+      "next microphone",
+      "switch microphone"
+    ]
+  },
+  "audio_toggle_mic_mute": {
+    "phrases": [
+      "mikrofon stumm",
+      "mikro stumm",
+      "mikrofon stummschalten",
+      "mikrofon aus",
+      "mic mute",
+      "mute microphone"
+    ]
+  },
+  "audio_toggle_mute": {
+    "phrases": [
+      "stumm",
+      "mute",
+      "ton aus",
+      "stummschalten",
+      "stumm schalten"
+    ]
+  },
+  "display_toggle_nightlight": {
+    "phrases": [
+      "nachtlicht",
+      "night light",
+      "blaulicht",
+      "warmes licht",
+      "augenschonend"
+    ]
+  },
+  "display_set_monitor_mode": {
+    "phrases": [
+      "auflösung",
+      "resolution",
+      "bildwiederholrate",
+      "hz",
+      "monitor modus"
+    ],
+    "args": [
+      {
+        "name": "port",
+        "type": "string"
+      },
+      {
+        "name": "mode",
+        "type": "string"
+      }
+    ]
+  },
+  "niri_set_gaps": {
+    "phrases": [
+      "abstand",
+      "gaps",
+      "luft zwischen fenstern",
+      "fenster abstand"
+    ],
+    "args": [
+      {
+        "name": "px",
+        "type": "int",
+        "min": 0,
+        "max": 64,
+        "unit": "px"
+      }
+    ]
+  },
+  "theme_set_scheme": {
+    "phrases": [
+      "dunkel",
+      "hell",
+      "dark",
+      "light",
+      "theme",
+      "design",
+      "farbschema"
+    ]
+  },
+  "theme_set_font": {
+    "phrases": [
+      "schrift",
+      "font",
+      "typografie"
+    ],
+    "args": [
+      {
+        "name": "font",
+        "type": "string"
+      }
+    ]
+  },
+  "theme_set_cursor_size": {
+    "phrases": [
+      "mauszeiger",
+      "cursor",
+      "zeiger größe"
+    ]
+  },
+  "network_toggle_wifi": {
+    "phrases": [
+      "wlan",
+      "wifi",
+      "funknetz",
+      "wlan aus",
+      "wlan an"
+    ]
+  },
+  "network_toggle_bluetooth": {
+    "phrases": [
+      "bluetooth",
+      "bt",
+      "bluetooth aus",
+      "bluetooth an"
+    ]
+  },
+  "bluetooth_scan": {
+    "phrases": [
+      "bluetooth suchen",
+      "bluetooth scan",
+      "geräte suchen",
+      "bluetooth kopplung"
+    ]
+  },
+  "bluetooth_pair": {
+    "phrases": [
+      "bluetooth koppeln",
+      "gerät koppeln",
+      "bluetooth verbinden",
+      "pair bluetooth"
+    ]
+  },
+  "bluetooth_connect": {
+    "title": {
+      "en": "Connect Bluetooth device",
+      "de": "Bluetooth-Gerät verbinden"
+    },
+    "phrases": [
+      "bluetooth gerät verbinden",
+      "bluetooth verbinden",
+      "kopfhörer verbinden"
+    ]
+  },
+  "bluetooth_disconnect": {
+    "title": {
+      "en": "Disconnect Bluetooth device",
+      "de": "Bluetooth-Gerät trennen"
+    },
+    "phrases": [
+      "bluetooth gerät trennen",
+      "bluetooth trennen",
+      "kopfhörer trennen"
+    ]
+  },
+  "display_set_icc_profile": {
+    "phrases": [
+      "icc",
+      "farbprofil",
+      "color profile",
+      "kalibrierung",
+      "colord"
+    ]
+  },
+  "network_connect_wifi": {
+    "phrases": [
+      "wlan verbinden",
+      "wifi verbinden",
+      "netzwerk verbinden",
+      "mit netzwerk verbinden",
+      "ssid"
+    ]
+  },
+  "network_rescan_wifi": {
+    "phrases": [
+      "netzwerke suchen",
+      "wlan suchen",
+      "wlan scan",
+      "netzwerkscan",
+      "rescan",
+      "networks",
+      "netzliste"
+    ]
+  },
+  "ssh_generate_key": {
+    "phrases": [
+      "ssh schlüssel",
+      "ssh key",
+      "schlüssel erzeugen",
+      "remote zugang"
+    ]
+  },
+  "vpn_toggle": {
+    "phrases": [
+      "vpn",
+      "nordvpn",
+      "tunnel",
+      "vpn an",
+      "vpn aus"
+    ]
+  },
+  "printer_print_test": {
+    "phrases": [
+      "testseite",
+      "drucker test",
+      "testdruck"
+    ]
+  },
+  "apps_set_default_browser": {
+    "phrases": [
+      "standardbrowser",
+      "browser ändern",
+      "default browser"
+    ]
+  },
+  "apps_set_default_file_manager": {
+    "phrases": [
+      "dateimanager",
+      "dateiverwaltung",
+      "file manager"
+    ]
+  },
+  "apps_nix_search": {
+    "phrases": [
+      "paket suchen",
+      "nix suchen",
+      "software suchen"
+    ]
+  },
+  "apps_nix_rebuild": {
+    "phrases": [
+      "rebuild",
+      "system neu bauen",
+      "übernehmen",
+      "aktivieren"
+    ]
+  },
+  "system_update_os": {
+    "domain": "system.updates",
+    "tier": "generation",
+    "zone": "yellow",
+    "title": {
+      "en": "Update BalonixOS",
+      "de": "BalonixOS aktualisieren"
+    },
+    "phrases": [
+      "balonix aktualisieren",
+      "system aktualisieren",
+      "os update",
+      "balonixos update",
+      "system update"
+    ]
+  },
+  "nix_gc": {
+    "phrases": [
+      "speicher freigeben",
+      "alten müll löschen",
+      "garbage collection",
+      "store aufräumen"
+    ]
+  },
+  "rollback_generation": {
+    "zone": "red",
+    "tier": "generation",
+    "title": {
+      "en": "Roll back system generation",
+      "de": "Systemgeneration zurückrollen"
+    },
+    "phrases": [
+      "generation zurück",
+      "systemgeneration zurückrollen",
+      "letzte generation"
+    ],
+    "warning": {
+      "en": "Switches to the previous system generation. The system reboots; open programs are closed.",
+      "de": "Wechselt auf die vorherige Systemgeneration. Das System startet neu; offene Programme werden beendet."
+    }
+  },
+  "delete_old_generations": {
+    "phrases": [
+      "generationen löschen",
+      "alte generationen",
+      "aufräumen"
+    ],
+    "warning": {
+      "en": "Deletes old system generations. Deleted generations can no longer be selected in the boot menu.",
+      "de": "Löscht alte Systemgenerationen. Gelöschte Generationen sind im Bootmenü nicht mehr wählbar."
+    }
+  },
+  "session_restore_toggle": {
+    "phrases": [
+      "sitzung wiederherstellen",
+      "session restore",
+      "fenster wiederherstellen"
+    ]
+  },
+  "ai_toggle_talent": {
+    "phrases": [
+      "talent",
+      "talente",
+      "begabung",
+      "fähigkeit",
+      "skill",
+      "niri talent",
+      "execute talent"
+    ]
+  },
+  "ai_reindex_now": {
+    "phrases": [
+      "index neu bauen",
+      "wissen neu indexieren",
+      "reindex",
+      "dokumente neu einlesen",
+      "indexieren",
+      "wissensindex",
+      "wissen neu einlesen"
+    ]
+  },
+  "ai_set_persona_field": {
+    "phrases": [
+      "persona",
+      "charakter",
+      "ton von balo",
+      "assistent einstellen"
+    ]
+  },
+  "ai_add_index_folder": {
+    "phrases": [
+      "ordner überwachen",
+      "ordner indexieren",
+      "projektordner"
+    ]
+  },
+  "mcp_toggle_server": {
+    "phrases": [
+      "mcp",
+      "server",
+      "blender verbinden",
+      "connector",
+      "werkzeug verbinden"
+    ]
+  },
+  "input_toggle_natural_scroll": {
+    "phrases": [
+      "natürliches scrollen",
+      "natural scroll",
+      "scrollrichtung"
+    ]
+  },
+  "input_toggle_handedness": {
+    "phrases": [
+      "linkshänder",
+      "maustasten tauschen",
+      "handedness"
+    ]
+  },
+  "input_set_xkb_layout": {
+    "phrases": [
+      "tastaturlayout",
+      "keyboard layout",
+      "deutsch layout",
+      "us layout"
+    ],
+    "args": [
+      {
+        "name": "layout",
+        "type": "enum",
+        "values": [
+          "de",
+          "us",
+          "fr",
+          "gb"
+        ]
+      }
+    ]
+  },
+  "input_toggle_touchpad_tap": {
+    "phrases": [
+      "tap to click",
+      "touchpad tippen",
+      "klopfen"
+    ]
+  },
+  "dnd_toggle_calendar_auto": {
+    "phrases": [
+      "nicht stören",
+      "dnd",
+      "ruhe",
+      "benachrichtigungen aus"
+    ]
+  },
+  "locale_set_field": {
+    "phrases": [
+      "sprache",
+      "language",
+      "deutsch",
+      "englisch",
+      "zeitzone",
+      "region"
+    ],
+    "args": [
+      {
+        "name": "field",
+        "type": "enum",
+        "values": [
+          "language",
+          "region",
+          "timezone"
+        ]
+      }
+    ]
+  },
+  "privacy_clear_clipboard": {
+    "phrases": [
+      "zwischenablage löschen",
+      "clipboard leeren",
+      "zwischenablage leeren"
+    ]
+  },
+  "security_secret_scan": {
+    "phrases": [
+      "secret scan",
+      "nach passwörtern suchen",
+      "leak prüfen"
+    ]
+  },
+  "notify_test": {
+    "phrases": [
+      "test benachrichtigung",
+      "notification test",
+      "benachrichtigung testen"
+    ]
+  },
+  "ledger_rollback": {
+    "zone": "red",
+    "tier": "session",
+    "title": {
+      "en": "Discard changes in settings/",
+      "de": "Änderungen in settings/ verwerfen"
+    },
+    "phrases": [
+      "verwerfen",
+      "zurücksetzen",
+      "änderungen verwerfen",
+      "git rollback",
+      "kdl rollback"
+    ],
+    "warning": {
+      "en": "Discards all uncommitted changes in settings/. Your app settings in state/generated/ stay untouched.",
+      "de": "Verwirft alle unversionierten Änderungen in settings/. Deine App-Einstellungen in state/generated/ bleiben erhalten."
+    }
+  },
+  "ai_remove_index_folder": {
+    "phrases": [
+      "ordner entfernen",
+      "aus dem index nehmen",
+      "nicht mehr durchsuchen",
+      "ordner rausnehmen"
+    ],
+    "title": {
+      "en": "Remove folder from index",
+      "de": "Ordner aus Index entfernen"
+    }
+  },
+  "mcp_remove_server": {
+    "phrases": [
+      "mcp server entfernen",
+      "mcp server löschen",
+      "server abmelden",
+      "werkzeugserver entfernen"
+    ],
+    "title": {
+      "en": "Remove MCP server",
+      "de": "MCP-Server entfernen"
+    }
+  },
+  "audio_set_volume": {
+    "phrases": [
+      "lauter",
+      "leiser",
+      "ton lauter",
+      "ton leiser",
+      "lautstärke",
+      "volume",
+      "lauter machen",
+      "leiser machen",
+      "laut",
+      "leise",
+      "mikrofon lauter",
+      "eingangspegel"
+    ]
+  },
+  "audio_set_default": {
+    "phrases": [
+      "standard ausgabe",
+      "ausgabegerät",
+      "standardgerät",
+      "standard eingabe",
+      "gerät wechseln",
+      "default sink"
+    ]
+  },
+  "display_set_brightness": {
+    "phrases": [
+      "heller",
+      "dunkler",
+      "helligkeit",
+      "brightness",
+      "bildschirm heller",
+      "bildschirm dunkler",
+      "bild dunkler",
+      "licht dimmen"
+    ]
+  },
+  "display_identify_monitors": {
+    "phrases": [
+      "bildschirme zeigen",
+      "welche nummer",
+      "monitor nummern",
+      "bildschirme identifizieren",
+      "identify displays"
+    ]
+  },
+  "input_set_tablet_output": {
+    "phrases": [
+      "tablet auf monitor",
+      "stift auf monitor",
+      "tablet zuordnen",
+      "tablet bildschirm"
+    ]
+  },
+  "input_set_tablet_speed": {
+    "phrases": [
+      "stift geschwindigkeit",
+      "stift schneller",
+      "tablet speed",
+      "stift langsamer"
+    ]
+  },
+  "input_set_tablet_scroll_step": {
+    "phrases": [
+      "ring scrollen",
+      "stift scrollschritt",
+      "ring schritt"
+    ]
+  },
+  "input_toggle_tablet_scroll_invert": {
+    "phrases": [
+      "ringrichtung",
+      "scrollen umkehren",
+      "ring rückwärts",
+      "stift scroll invertieren"
+    ]
+  },
+  "input_toggle_warp_mouse": {
+    "phrases": [
+      "zeiger springt",
+      "maus folgt fokus",
+      "zeiger zum fokus",
+      "warp mouse"
+    ]
+  },
+  "shell_reload": {
+    "phrases": [
+      "shell neu laden",
+      "leiste neu laden",
+      "shell neustart",
+      "panel neu starten",
+      "shell neu starten"
+    ]
+  },
+  "test_session_restore": {
+    "phrases": [
+      "sitzung vorschau",
+      "sitzung wiederherstellen test",
+      "fenster wiederherstellen vorschau"
+    ]
+  },
+  "mcp_add_server": {
+    "phrases": [
+      "mcp hinzufügen",
+      "server hinzufügen",
+      "werkzeugserver hinzufügen",
+      "mcp eintragen"
+    ]
+  },
+  "apps_nix_install": {
+    "title": {
+      "en": "Install Nix package",
+      "de": "Paket installieren"
+    },
+    "phrases": [
+      "paket installieren",
+      "app installieren",
+      "programm installieren",
+      "install package"
+    ]
+  },
+  "apps_nix_uninstall": {
+    "title": {
+      "en": "Uninstall Nix package",
+      "de": "Paket deinstallieren"
+    },
+    "phrases": [
+      "deinstallieren",
+      "paket entfernen",
+      "paket deinstallieren",
+      "uninstall",
+      "wieder loswerden"
+    ]
+  },
+  "printer_print_file": {
+    "phrases": [
+      "datei drucken",
+      "drucken",
+      "ausdrucken",
+      "pdf drucken"
+    ]
+  },
+  "calendar_add_source": {
+    "phrases": [
+      "kalender hinzufügen",
+      "kalender abonnieren",
+      "ics hinzufügen",
+      "kalender eintragen"
+    ]
+  },
+  "calendar_sync_now": {
+    "phrases": [
+      "kalender abgleichen",
+      "synchronisieren",
+      "jetzt synchronisieren",
+      "kalender aktualisieren"
+    ]
+  },
+  "calendar_remove_source": {
+    "title": {
+      "de": "Kalenderquelle entfernen",
+      "en": "Remove calendar source"
+    },
+    "phrases": [
+      "kalender entfernen",
+      "kalenderquelle entfernen",
+      "kalender löschen",
+      "remove calendar"
+    ]
+  },
+  "privacy_toggle_app": {
+    "title": {
+      "de": "Privacy Block-Out App umschalten",
+      "en": "Toggle Privacy Block-Out app"
+    },
+    "phrases": [
+      "privacy block out",
+      "bildschirmaufnahme verbergen",
+      "app schwärzen",
+      "screen capture privacy"
+    ]
+  },
+  "ssh_copy_key": {
+    "title": {
+      "de": "SSH-Schlüssel kopieren",
+      "en": "Copy SSH public key"
+    },
+    "phrases": [
+      "ssh key kopieren",
+      "ssh schlüssel kopieren",
+      "public key kopieren",
+      "copy ssh key"
+    ]
+  },
+  "open_balonix_space": {
+    "phrases": [
+      "notizen öffnen",
+      "kalender öffnen",
+      "balonix space",
+      "notizen zeigen"
+    ]
+  },
+  "open_config": {
+    "phrases": [
+      "konfiguration bearbeiten",
+      "datei bearbeiten",
+      "config öffnen",
+      "einstellungsdatei öffnen"
+    ]
+  },
+  "internal:font_picker": {
+    "phrases": [
+      "schriftart installieren",
+      "font installieren",
+      "ttf installieren"
+    ]
+  },
+  "niri_focus_set_gradient": {
+    "phrases": [
+      "farbverlauf farbe",
+      "gradient farbe"
+    ]
+  },
+  "niri_focus_toggle_gradient": {
+    "phrases": [
+      "farbverlauf aktivieren",
+      "fokus gradient"
+    ]
+  },
+  "niri_toggle_focus_ring": {
+    "phrases": [
+      "fokusrahmen",
+      "focus ring",
+      "fensterrahmen"
+    ]
+  },
+  "niri_anim_toggle": {
+    "phrases": [
+      "animationen umschalten",
+      "animationen aus",
+      "animationen an"
+    ]
+  },
+  "niri_focus_set_color": {
+    "phrases": [
+      "fokusfarbe",
+      "rahmenfarbe"
+    ]
+  },
+  "input_set_touchpad_profile": {
+    "phrases": [
+      "touchpad beschleunigung",
+      "touchpad profil"
+    ]
+  },
+  "input_set_touchpad_speed": {
+    "phrases": [
+      "touchpad geschwindigkeit",
+      "touchpad tempo"
+    ]
+  },
+  "niri_anim_set_slowdown": {
+    "phrases": [
+      "animations tempo",
+      "animation geschwindigkeit"
+    ]
+  },
+  "input_toggle_tablet_left_handed": {
+    "phrases": [
+      "tablet linkshänder",
+      "stift linkshänder"
+    ]
+  },
+  "input_toggle_touchpad_natural_scroll": {
+    "phrases": [
+      "touchpad scrollrichtung",
+      "touchpad scrollen"
+    ]
+  },
+  "clickclick_set_mice": {
+    "phrases": [
+      "mausklick sound",
+      "mausklick akustik"
+    ]
+  },
+  "clickclick_set_events": {
+    "phrases": [
+      "eventsounds",
+      "system sounds",
+      "ui töne",
+      "benachrichtigungston",
+      "desktop sounds"
+    ]
+  },
+  "clickclick_set_event_volume": {
+    "phrases": [
+      "event lautstärke",
+      "systemton lautstärke",
+      "ui lautstärke"
+    ]
+  },
+  "apps_set_default_editor": {
+    "phrases": [
+      "standard editor",
+      "texteditor ändern"
+    ]
+  },
+  "printer_set_default": {
+    "phrases": [
+      "standarddrucker",
+      "drucker wählen"
+    ]
+  }
+}

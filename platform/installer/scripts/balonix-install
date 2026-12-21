@@ -1,0 +1,543 @@
+#!/usr/bin/env bash
+# ── BalonixOS Installer (Zero-Jargon Edition) ───────────────────────────
+#
+# Benutzerfreundlicher Installations-Assistent für das BalonixOS Live-System.
+# Entworfen in Zusammenarbeit mit OMA (w1:pR) für 100% Verständlichkeit ohne Jargon.
+#
+# Ausführung: sudo balonix-install (startet im Live-System automatisch)
+
+set -euo pipefail
+
+# Sicherstellen, dass das Skript mit Root-Rechten läuft
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+  echo "Bitte starten Sie den Assistenten mit: sudo balonix-install" >&2
+  exit 1
+fi
+
+LOG_FILE="/tmp/balonix-install.log"
+exec 3>&1 4>&2
+trap 'rm -rf /tmp/balonix-pass-* /tmp/balonix-tpl-src /tmp/balonix-install-system 2>/dev/null || true' EXIT
+
+has_gum() { command -v gum >/dev/null 2>&1; }
+
+# ── Schritt 1: Begrüßung & Festplatten-Auswahl ──────────────────────────
+
+clear
+if has_gum; then
+  gum style --foreground 212 --border double --margin "1 2" --padding "1 2" \
+    "🌸 Herzlich willkommen bei BalonixOS!" \
+    "Wir richten Ihren Computer jetzt Schritt für Schritt für Sie ein. Lehnen Sie sich entspannt zurück."
+else
+  echo "=========================================================="
+  echo " 🌸 Herzlich willkommen bei BalonixOS!"
+  echo " Wir richten Ihren Computer Schritt für Schritt für Sie ein."
+  echo "=========================================================="
+fi
+
+echo ""
+
+# Festplatten menschenlesbar auflisten (ohne kryptische Linux-Pfade wie /dev/nvme0n1)
+declare -A DISK_MAP
+DISK_CHOICES=()
+
+while IFS= read -r line; do
+  [ -z "$line" ] && continue
+  dev=$(echo "$line" | awk '{print $1}')
+  size=$(echo "$line" | awk '{print $2}')
+  model=$(echo "$line" | cut -d' ' -f3- | sed 's/^[ \t]*//')
+  [ -z "$model" ] && model="Standard-Festplatte"
+  
+  # USB-Erkennung
+  tran=$(lsblk -dno TRAN "/dev/$dev" 2>/dev/null || echo "")
+  label=""
+  if [ "$tran" = "usb" ]; then
+    label="USB-Speicher ($model, $size Speicher)"
+  else
+    label="Eingebaute Festplatte ($model, $size Speicher)"
+  fi
+  
+  DISK_MAP["$label"]="$dev"
+  DISK_CHOICES+=("$label")
+done < <(lsblk -dno NAME,SIZE,MODEL | grep -vE "^(loop|sr|zram|ram)")
+
+if [ ${#DISK_CHOICES[@]} -eq 0 ]; then
+  if has_gum; then
+    gum style --foreground 196 --bold "Fehler: Es wurde keine nutzbare Festplatte im Computer gefunden."
+  else
+    echo "Fehler: Es wurde keine nutzbare Festplatte gefunden." >&2
+  fi
+  exit 1
+fi
+
+if has_gum; then
+  echo "Wo soll BalonixOS eingerichtet werden?"
+  CHOSEN_LABEL=$(printf '%s\n' "${DISK_CHOICES[@]}" | gum choose --header "Wählen Sie die gewünschte Festplatte aus:")
+else
+  echo "Verfügbare Speicherorte:"
+  for i in "${!DISK_CHOICES[@]}"; do
+    echo "  $((i+1))) ${DISK_CHOICES[$i]}"
+  done
+  read -rp "Ihre Wahl (1-${#DISK_CHOICES[@]}): " idx
+  CHOSEN_LABEL="${DISK_CHOICES[$((idx-1))]}"
+fi
+
+SELECTED_DEV="${DISK_MAP["$CHOSEN_LABEL"]}"
+DISK="/dev/${SELECTED_DEV}"
+
+echo ""
+if has_gum; then
+  gum style --foreground 220 --border normal --padding "1 2" \
+    "⚠️  WICHTIGER HINWEIS VOR DEM FORTFAHREN" \
+    "" \
+    "Alles, was bisher auf dieser Festplatte war, wird komplett gelöscht." \
+    "Haben Sie noch wichtige Fotos, Dokumente oder Rezepte darauf?" \
+    "Dann brechen Sie jetzt ab und sichern Sie Ihre Dateien zuerst auf einem USB-Stick."
+else
+  echo "=========================================================="
+  echo " ⚠️  WICHTIGER HINWEIS VOR DEM FORTFAHREN:"
+  echo " Alles auf dieser Festplatte wird gelöscht!"
+  echo "=========================================================="
+fi
+
+echo ""
+if has_gum; then
+  if ! gum confirm --affirmative "Festplatte leeren und fortfahren" --negative "Abbrechen" "Sind Sie sicher?"; then
+    echo "Einrichtung abgebrochen. Es wurden keine Änderungen vorgenommen."
+    exit 0
+  fi
+else
+  read -rp "Möchten Sie wirklich fortfahren? (ja/nein): " confirm
+  if [[ "$confirm" != [jJ]* && "$confirm" != [yY]* ]]; then
+    echo "Einrichtung abgebrochen."
+    exit 0
+  fi
+fi
+
+# ── Schritt 2: Ihr persönliches Festplatten-Schloss ──────────────────────
+
+clear
+if has_gum; then
+  gum style --foreground 81 --border normal --padding "1 2" \
+    "🔒 Ihr persönliches Festplatten-Schloss" \
+    "" \
+    "Wir sperren Ihre Festplatte mit einem sicheren Schloss ab." \
+    "So kommt niemand an Ihre privaten Fotos, Briefe und Passwörter –" \
+    "selbst dann nicht, wenn der Computer einmal verloren geht oder gestohlen wird."
+else
+  echo "=========================================================="
+  echo " 🔒 Ihr persönliches Festplatten-Schloss"
+  echo "=========================================================="
+fi
+
+echo ""
+PASS_MATCH=false
+DISK_PASSWORD=""
+
+while [ "$PASS_MATCH" = false ]; do
+  if has_gum; then
+    echo "Wählen Sie ein Haupt-Kennwort für das Schloss:"
+    P1=$(gum input --password --placeholder "Kennwort eingeben")
+    echo "Kennwort wiederholen:"
+    P2=$(gum input --password --placeholder "Kennwort zur Bestätigung wiederholen")
+  else
+    read -rsp "Haupt-Kennwort: " P1; echo ""
+    read -rsp "Kennwort wiederholen: " P2; echo ""
+  fi
+
+  if [ -z "$P1" ]; then
+    echo "Das Kennwort darf nicht leer sein. Bitte erneut versuchen."
+  elif [ "$P1" != "$P2" ]; then
+    echo "Die beiden Eingaben stimmen nicht überein. Bitte noch einmal eingeben."
+  else
+    DISK_PASSWORD="$P1"
+    PASS_MATCH=true
+  fi
+done
+
+echo ""
+if has_gum; then
+  gum style --foreground 214 --italic \
+    "💡 Gut merken oder aufschreiben: Sie benötigen dieses Kennwort jedes Mal, wenn Sie den Computer einschalten."
+fi
+
+# ── Schritt 3: Wer benutzt diesen Computer? ─────────────────────────────
+
+echo ""
+if has_gum; then
+  gum style --foreground 120 --border normal --padding "1 2" \
+    "👤 Wer benutzt diesen Computer?" \
+    "Legen Sie fest, wer der Hauptnutzer dieses Computers ist."
+else
+  echo "=== Benutzerkonto ==="
+fi
+
+echo ""
+if has_gum; then
+  USER_DISPLAY_NAME=$(gum input --placeholder "Ihr Name (z. B. Monika oder Peter)" --value "Monika")
+else
+  read -rp "Ihr Name [Monika]: " USER_DISPLAY_NAME
+  USER_DISPLAY_NAME="${USER_DISPLAY_NAME:-Monika}"
+fi
+
+# System-Benutzername ableiten (kleingeschrieben, ohne Umlaute/Sonderzeichen)
+CLEAN_USER=$(echo "$USER_DISPLAY_NAME" | tr '[:upper:]' '[:lower:]' | sed -e 's/ä/ae/g' -e 's/ö/oe/g' -e 's/ü/ue/g' -e 's/ß/ss/g' | tr -cd 'a-z0-9_-')
+[ -z "$CLEAN_USER" ] && CLEAN_USER="monika"
+
+USER_PASSWORD="$DISK_PASSWORD"
+if has_gum; then
+  if ! gum confirm --affirmative "Ja, gleiches Kennwort" --negative "Eigenes Anmelde-Passwort" "Möchten Sie dasselbe Kennwort auch für die tägliche Anmeldung verwenden?"; then
+    echo "Wählen Sie ein eigenes Passwort für die tägliche Anmeldung:"
+    USER_PASSWORD=$(gum input --password --placeholder "Anmelde-Passwort")
+  fi
+fi
+
+# ── Schritt 4: Vorbereitung & Einrichtung unter der Haube ───────────────
+
+clear
+if has_gum; then
+  gum style --foreground 147 --border normal --padding "1 2" \
+    "⏳ Bitte einen kleinen Moment Geduld..." \
+    "" \
+    "Wir richten Ihr neues System gerade ein. Das dauert in der Regel 5 bis 10 Minuten." \
+    "Holen Sie sich ruhig eine Tasse Kaffee oder Tee!"
+else
+  echo "=== Einrichtung läuft... Bitte warten ==="
+fi
+echo ""
+
+# Partitions-Layout berechnen (1 GiB ESP + optional Swap bei >= 32 GiB Datenträger)
+DISK_BYTES=$(lsblk -dnbo SIZE "$DISK" 2>/dev/null | head -n1 || echo 0)
+SWAP_MIB=0
+if [ "$DISK_BYTES" -ge 34359738368 ]; then
+  RAM_KIB=$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 8388608)
+  RAM_MIB=$(( RAM_KIB / 1024 ))
+  SWAP_MIB=$(( RAM_MIB > 16384 ? 16384 : (RAM_MIB < 4096 ? 4096 : RAM_MIB) ))
+fi
+
+part_dev() {
+  local idx="$1"
+  if [[ "$DISK" =~ (nvme|mmcblk|loop) ]]; then
+    printf '%sp%s' "$DISK" "$idx"
+  else
+    printf '%s%s' "$DISK" "$idx"
+  fi
+}
+
+PART_BOOT=$(part_dev 1)
+if [ "$SWAP_MIB" -gt 0 ]; then
+  PART_SWAP=$(part_dev 2)
+  PART_ROOT=$(part_dev 3)
+else
+  PART_SWAP=""
+  PART_ROOT=$(part_dev 2)
+fi
+
+run_logged_fn() {
+  local title="$1"
+  local fn_name="$2"
+  echo "• $title"
+  "$fn_name" >> "$LOG_FILE" 2>&1
+}
+
+step_partition() {
+  wipefs -af "$DISK" >/dev/null 2>&1 || true
+  parted -s "$DISK" mklabel gpt
+  parted -s "$DISK" mkpart ESP fat32 1MiB 1025MiB
+  parted -s "$DISK" set 1 esp on
+  if [ "$SWAP_MIB" -gt 0 ]; then
+    local swap_end=$(( 1025 + SWAP_MIB ))
+    parted -s "$DISK" mkpart primary linux-swap 1025MiB "${swap_end}MiB"
+    parted -s "$DISK" mkpart primary "${swap_end}MiB" 100%
+  else
+    parted -s "$DISK" mkpart primary 1025MiB 100%
+  fi
+  partprobe "$DISK" 2>/dev/null || udevadm settle
+  udevadm settle
+  mkfs.vfat -F32 -n NIXBOOT "$PART_BOOT"
+}
+
+step_encrypt_and_mount() {
+  local pass_file
+  pass_file=$(mktemp /tmp/balonix-pass-XXXXXX)
+  chmod 600 "$pass_file"
+  printf '%s' "$DISK_PASSWORD" > "$pass_file"
+
+  if [ -n "$PART_SWAP" ]; then
+    cryptsetup luksFormat -q --type luks2 --key-file "$pass_file" "$PART_SWAP"
+    cryptsetup open --key-file "$pass_file" "$PART_SWAP" balonix-swap
+    mkswap -L SWAP /dev/mapper/balonix-swap
+    swapon /dev/mapper/balonix-swap
+  fi
+
+  cryptsetup luksFormat -q --type luks2 --key-file "$pass_file" "$PART_ROOT"
+  cryptsetup open --key-file "$pass_file" "$PART_ROOT" balonix-root
+  rm -f "$pass_file"
+
+  mkfs.btrfs -f -L BALONIXOS /dev/mapper/balonix-root
+  mount /dev/mapper/balonix-root /mnt
+  btrfs subvolume create /mnt/@
+  btrfs subvolume create /mnt/@home
+  btrfs subvolume create /mnt/@nix
+  btrfs subvolume create /mnt/@log
+  umount /mnt
+  mount -o subvol=@,compress=zstd,noatime /dev/mapper/balonix-root /mnt
+  mkdir -p /mnt/{boot,home,nix,var/log}
+  mount -o subvol=@home,compress=zstd,noatime /dev/mapper/balonix-root /mnt/home
+  mount -o subvol=@nix,compress=zstd,noatime /dev/mapper/balonix-root /mnt/nix
+  mount -o subvol=@log,compress=zstd,noatime /dev/mapper/balonix-root /mnt/var/log
+  mount "$PART_BOOT" /mnt/boot
+}
+
+USER_HOME_MNT="/mnt/home/${CLEAN_USER}"
+TARGET_PERSONAL="${USER_HOME_MNT}/balonix-personal"
+
+step_configure_repo() {
+  mkdir -p "$USER_HOME_MNT" /mnt/etc/nixos
+
+  local src_dir=""
+  if [ -d '/etc/balonix-iso-src' ]; then
+    src_dir=$(readlink -f /etc/balonix-iso-src)
+  elif [ -d '/etc/balonix' ]; then
+    src_dir=$(readlink -f /etc/balonix)
+  else
+    src_dir="/tmp/balonix-tpl-src"
+    rm -rf "$src_dir"
+    git clone --depth 1 https://github.com/Saschlik/balonix.git "$src_dir"
+  fi
+
+  mkdir -p \
+    "$TARGET_PERSONAL/hosts/desktop" \
+    "$TARGET_PERSONAL/settings/modules/06-apps" \
+    "$TARGET_PERSONAL/settings/overrides"
+
+  # Hardware-Konfiguration direkt erzeugen, bevor /mnt/etc/nixos auf das Zielsystem verlinkt wird
+  nixos-generate-config --show-hardware-config --root /mnt > "$TARGET_PERSONAL/hosts/desktop/hardware-configuration.nix"
+
+  # /etc/balonix-personal -> ~/balonix-personal, /etc/nixos -> /etc/balonix-personal
+  ln -sfn "/home/${CLEAN_USER}/balonix-personal" /mnt/etc/balonix-personal
+  rm -rf /mnt/etc/nixos
+  ln -sfn "/etc/balonix-personal" /mnt/etc/nixos
+
+  local nvidia_opt=false
+  if lspci 2>/dev/null | grep -qi 'nvidia'; then
+    nvidia_opt=true
+  fi
+
+  local prim_out="DP-1"
+  local sf cdir cname
+  for sf in /sys/class/drm/card*-*/status; do
+    if [ -f "$sf" ] && [ "$(cat "$sf" 2>/dev/null)" = "connected" ]; then
+      cdir=$(dirname "$sf")
+      cname=$(basename "$cdir" | sed -E 's/^card[0-9]+-//')
+      if [ -n "$cname" ]; then
+        prim_out="$cname"
+        break
+      fi
+    fi
+  done
+
+  for tpl in input.kdl keybinds.kdl ai_persona.json; do
+    if [ ! -f "$TARGET_PERSONAL/settings/$tpl" ] && [ -f "$src_dir/config-templates/${tpl}.example" ]; then
+      cp -f "$src_dir/config-templates/${tpl}.example" "$TARGET_PERSONAL/settings/$tpl"
+    fi
+  done
+
+  if [ ! -f "$TARGET_PERSONAL/settings/modules/06-apps/02-packages.nix" ]; then
+    cat > "$TARGET_PERSONAL/settings/modules/06-apps/02-packages.nix" <<'EOF'
+{ pkgs, ... }:
+
+{
+  balonix.personal.packages = with pkgs; [
+  ];
+}
+EOF
+  fi
+
+  cat > "$TARGET_PERSONAL/settings/monitors.kdl" <<EOF
+output "$prim_out" {
+    scale 1.0
+    position x=0 y=0
+}
+EOF
+
+  if [ ! -f "$TARGET_PERSONAL/settings/overrides/niri.kdl" ] && [ -f "$src_dir/config-templates/user-overrides.kdl.example" ]; then
+    cp -f "$src_dir/config-templates/user-overrides.kdl.example" "$TARGET_PERSONAL/settings/overrides/niri.kdl"
+  fi
+  if [ ! -f "$TARGET_PERSONAL/settings/overrides/ghostty.conf" ] && [ -f "$src_dir/config-templates/ghostty-override.conf.example" ]; then
+    cp -f "$src_dir/config-templates/ghostty-override.conf.example" "$TARGET_PERSONAL/settings/overrides/ghostty.conf"
+  fi
+
+  local root_uuid swap_uuid tpm_devs safe_name
+  root_uuid=$(cryptsetup luksUUID "$PART_ROOT")
+  tpm_devs="\"luks-${root_uuid}\""
+  if [ -n "$PART_SWAP" ]; then
+    swap_uuid=$(cryptsetup luksUUID "$PART_SWAP")
+    tpm_devs="${tpm_devs} \"luks-${swap_uuid}\""
+  fi
+
+  safe_name=$(printf '%s' "$USER_DISPLAY_NAME" | tr -d '\n\r' | sed 's/\\/\\\\/g; s/"/\\"/g')
+
+  cat > "$TARGET_PERSONAL/flake.nix" <<'EOF'
+{
+  description = "BalonixOS Personal — Persönliche System- und Desktop-Konfiguration";
+
+  nixConfig = {
+    extra-substituters = [
+      "https://niri.cachix.org"
+      "https://cache.forall.systems"
+    ];
+    extra-trusted-public-keys = [
+      "niri.cachix.org-1:Wv0OmO7PsuocRKzfDoJ3mulSl7Z6oezYhGhR+3W2964="
+      "cache.forall.systems:5PmD7QO4MSF8YgyRZtkSGXRDo96H3bybIf2SsQh8ScI="
+    ];
+  };
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # BalonixOS Basis-Betriebssystem (wird über `balonix-update` aktualisiert,
+    # ohne persönliche Einstellungen in settings/ oder hosts/ zu überschreiben).
+    balonix = {
+      url = "github:Saschlik/balonix/alpha";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { self, balonix, ... } @ inputs: {
+    nixosConfigurations.desktop = balonix.lib.mkBalonixSystem {
+      host = ./hosts/desktop;
+      extraInputs = inputs;
+    };
+
+    nixosConfigurations.balonix-desktop = self.nixosConfigurations.desktop;
+  };
+}
+EOF
+
+  cat > "$TARGET_PERSONAL/.gitignore" <<'EOF'
+result
+result-*
+*.tmp_*
+EOF
+
+  cat > "$TARGET_PERSONAL/hosts/desktop/default.nix" <<'EOF'
+{ lib, inputs, ... }:
+{
+  imports = [
+    ./hardware-configuration.nix
+    ./local-install.nix
+    inputs.balonix.nixosModules.systemdBoot
+    inputs.balonix.nixosModules.luksTpm2
+    inputs.balonix.nixosModules.kernelStable
+    inputs.balonix.nixosModules.contracts
+    inputs.balonix.nixosModules.desktop
+    inputs.balonix.nixosModules.nvidia
+    inputs.balonix.nixosModules.llmAgent
+    ../../settings/modules/06-apps/02-packages.nix
+  ];
+
+  balonix.personal.repoPath = "/etc/balonix";
+  balonix.personal.personalRepoPath = "/etc/balonix-personal";
+
+  networking.hostName = lib.mkDefault "balonix";
+}
+EOF
+
+  cat > "$TARGET_PERSONAL/hosts/desktop/local-install.nix" <<EOF
+{ ... }:
+{
+  balonix.username = "${CLEAN_USER}";
+  balonix.userFullName = "${safe_name}";
+  balonix.hardware.nvidia.enable = ${nvidia_opt};
+  balonix.platform.tpm2.devices = [ ${tpm_devs} ];
+}
+EOF
+
+  # Als sauberes lokales Git-Repo initialisieren (für Nix Flakes & Änderungsverlauf)
+  if command -v git >/dev/null 2>&1; then
+    git -C "$TARGET_PERSONAL" init -b main >/dev/null 2>&1 || git -C "$TARGET_PERSONAL" init >/dev/null 2>&1
+    git -C "$TARGET_PERSONAL" add -A
+    git -C "$TARGET_PERSONAL" \
+      -c user.name="${safe_name:-$CLEAN_USER}" \
+      -c user.email="${CLEAN_USER}@localhost" \
+      commit -m "chore: initial BalonixOS personal configuration" >/dev/null 2>&1 || true
+  fi
+}
+
+step_install_system() {
+  if [ -d '/etc/balonix-iso-src' ]; then
+    local iso_src
+    iso_src=$(readlink -f /etc/balonix-iso-src)
+    nix --extra-experimental-features "nix-command flakes" build \
+      --no-write-lock-file \
+      --override-input balonix "path:${iso_src}" \
+      "${TARGET_PERSONAL}#nixosConfigurations.desktop.config.system.build.toplevel" \
+      --out-link /tmp/balonix-install-system
+    nixos-install --root /mnt --system /tmp/balonix-install-system --no-root-passwd
+    nix --extra-experimental-features "nix-command flakes" flake lock "$TARGET_PERSONAL" 2>/dev/null || true
+  else
+    nixos-install --root /mnt --flake "${TARGET_PERSONAL}#desktop" --no-root-passwd
+  fi
+}
+
+step_finalize_user() {
+  local user_pass_file
+  user_pass_file=$(mktemp /tmp/balonix-pass-XXXXXX)
+  chmod 600 "$user_pass_file"
+  printf '%s:%s\n' "$CLEAN_USER" "$USER_PASSWORD" > "$user_pass_file"
+  nixos-enter --root /mnt -c "chown -R ${CLEAN_USER}:users /home/${CLEAN_USER}/balonix-personal"
+  nixos-enter --root /mnt -c "chpasswd" < "$user_pass_file"
+  rm -f "$user_pass_file"
+}
+
+run_logged_fn "Festplatte wird vorbereitet..." step_partition
+run_logged_fn "Ihr persönliches Sicherheits-Schloss wird eingerichtet..." step_encrypt_and_mount
+run_logged_fn "Ihre Hardware wird automatisch erkannt..." step_configure_repo
+run_logged_fn "Programme und Schreibwerkzeuge werden vorbereitet..." step_install_system
+run_logged_fn "Letzte Handgriffe werden erledigt..." step_finalize_user
+
+# 6. TPM2 Komfort-Schloss (optional)
+if command -v systemd-cryptenroll >/dev/null 2>&1; then
+  echo ""
+  if has_gum; then
+    if gum confirm --affirmative "Ja, automatisch aufsperren" --negative "Nein, jedes Mal tippen" "Möchten Sie, dass der Computer zu Hause automatisch aufsperrt, solange niemand die Festplatte ausbaut?"; then
+      echo "• Automatisches Aufsperren für diesen Computer wird aktiviert..."
+      systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=0+4+7 "$PART_ROOT" >> "$LOG_FILE" 2>&1 || true
+      if [ -n "$PART_SWAP" ]; then
+        systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=0+4+7 "$PART_SWAP" >> "$LOG_FILE" 2>&1 || true
+      fi
+    fi
+  fi
+fi
+
+# ── Schritt 5: Fertigstellung & Neustart ─────────────────────────────────
+
+clear
+if has_gum; then
+  gum style --foreground 82 --border double --margin "1 2" --padding "1 2" \
+    "🎉 Alles geschafft! Ihr Computer ist startklar." \
+    "" \
+    "BalonixOS wurde erfolgreich eingerichtet." \
+    "" \
+    "Zwei einfache Schritte für den Start:" \
+    "1. Ziehen Sie jetzt den USB-Installationsstick vorsichtig aus dem Computer." \
+    "2. Drücken Sie unten auf den Knopf, um den Computer neu zu starten."
+else
+  echo "=========================================================="
+  echo " 🎉 Alles geschafft! Ihr Computer ist startklar."
+  echo " 1. Ziehen Sie den USB-Stick vorsichtig ab."
+  echo " 2. Starten Sie den Computer neu."
+  echo "=========================================================="
+fi
+
+echo ""
+if has_gum; then
+  if gum confirm --affirmative "Computer jetzt neu starten" --negative "Später neu starten" "Möchten Sie jetzt neu starten?"; then
+    reboot
+  fi
+else
+  read -rp "Jetzt neu starten? (ja/nein): " rb
+  if [[ "$rb" =~ ^[jJyY] ]]; then
+    reboot
+  fi
+fi

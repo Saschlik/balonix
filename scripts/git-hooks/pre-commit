@@ -1,0 +1,183 @@
+#!/run/current-system/sw/bin/bash
+# ==============================================================================
+# 🌌 BALONIX — Pre-Commit Security Hook
+# ==============================================================================
+# Blocks the commit if any of these checks fail:
+#   1. Secret/token/private-key patterns in staged content
+#   2. Files larger than 1 MB (binaries don't belong in dotfiles)
+#   3. .env files (only .env.example is allowed)
+#   4. Tracked files in matugen/generated/ (regenerable artifacts)
+#
+# Bypass with: git commit --no-verify   (NOT recommended)
+# Re-install via: scripts/install-git-hooks.sh
+# ==============================================================================
+set -euo pipefail
+
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
+
+FAIL=0
+STAGED=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null || true)
+
+if [ -z "$STAGED" ]; then
+    exit 0
+fi
+
+echo -e "${CYAN}🔒 Pre-commit security scan...${NC}"
+
+# ─── 1. Secret / token / private-key patterns ────────────────────────────────
+# High-signal patterns (low false-positive rate). Add to this list as new
+# secret types appear. Keep it grep-able, no external deps.
+SECRET_PATTERNS=(
+    '(password|passwd|secret|credential|api[_-]?key|token)[[:space:]]*[=:][[:space:]]*['\''"][^'\''"$]{2,}'
+    'BEGIN[[:space:]].*PRIVATE[[:space:]]KEY'
+    'BEGIN[[:space:]]RSA[[:space:]]PRIVATE[[:space:]]KEY'
+    'BEGIN[[:space:]]OPENSSH[[:space:]]PRIVATE[[:space:]]KEY'
+    'BEGIN[[:space:]]EC[[:space:]]PRIVATE[[:space:]]KEY'
+    'AKIA[0-9A-Z]{16}'                                    # AWS access key
+    'aws_secret_access_key[[:space:]]*='
+    'sk-[a-zA-Z0-9]{32,}'                                 # OpenAI / OpenRouter sk-
+    'sk-or-[a-zA-Z0-9]{32,}'                              # OpenRouter explicit prefix
+    'ghp_[a-zA-Z0-9]{36}'                                 # GitHub PAT (classic)
+    'gho_[a-zA-Z0-9]{36}'                                 # GitHub OAuth
+    'github_pat_[a-zA-Z0-9_]{82}'                         # GitHub fine-grained PAT
+    'xox[abprs]-[0-9a-zA-Z-]{10,}'                        # Slack
+    'AIza[0-9A-Za-z_-]{35}'                               # Google API key
+    'ya29\.[0-9A-Za-z_-]+'                                # Google OAuth
+    'nordvpn.*password[[:space:]]*='
+    'ovpn.*auth-user-pass'
+)
+
+while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    # Skip binary blobs, lock files, the hook itself, docs, and scanner scripts
+    case "$file" in
+        *.lock|*.png|*.jpg|*.jpeg|*.gif|*.webp|*.mp4|*.wav|*.ogg|*.woff*|*.ttf|*.otf|*.exe|*.so|*.dylib|*.age|*.md|docs/*) continue ;;
+        scripts/git-hooks/*|.agents/*|graphify-out/*|.git/*|result*|scripts/gate-check.sh|scripts/agent/test-suite.sh|scripts/agent/write_file.sh) continue ;;
+        system/llm-agent/orchestrator/src/*) continue ;;
+    esac
+    # Skip files larger than what grep can handle cleanly
+    [ -f "$file" ] || continue
+
+    for pattern in "${SECRET_PATTERNS[@]}"; do
+        if matches=$(grep -nE "$pattern" "$file" 2>/dev/null); then
+            echo -e "  ${RED}✗ SECRET${NC} in $file (pattern: $pattern)"
+            echo "$matches" | head -3 | sed 's/^/      /'
+            FAIL=1
+        fi
+    done
+done <<< "$STAGED"
+
+# ─── 2. Block files larger than 1 MB (intent-index.f32 allowed up to 8 MB) ──
+MAX_BYTES=1048576
+while IFS= read -r file; do
+    [ -n "$file" ] && [ -f "$file" ] || continue
+    limit=$MAX_BYTES
+    if [ "$file" = "system/llm-agent/data/intent-index.f32" ]; then
+        limit=8388608
+    fi
+    size=$(stat -c '%s' "$file" 2>/dev/null || echo 0)
+    if [ "$size" -gt "$limit" ]; then
+        size_mb=$(awk "BEGIN{printf \"%.2f\", $size/1048576}")
+        echo -e "  ${YELLOW}⚠ LARGE FILE${NC}: $file (${size_mb} MB) — consider .gitignore or git-lfs"
+        FAIL=1
+    fi
+done <<< "$STAGED"
+
+# ─── 3. Block .env files and settings/secrets files ─────────────────────────
+while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    case "$file" in
+        *.env|.env|*/.env)
+            case "$file" in
+                *.env.example) ;;
+                *)
+                    echo -e "  ${RED}✗ .env FILE${NC}: $file — use .env.example for templates or agenix in level0-secrets/"
+                    FAIL=1
+                    ;;
+            esac
+            ;;
+        settings/secrets/*)
+            case "$file" in
+                settings/secrets/.gitkeep|settings/secrets/README*) ;;
+                *)
+                    echo -e "  ${RED}✗ GRUNDREGEL #0 VIOLATION${NC}: $file — secrets belong in level0-secrets/agenix/*.age!"
+                    FAIL=1
+                    ;;
+            esac
+            ;;
+    esac
+done <<< "$STAGED"
+
+# ─── 4. Warn on matugen generated artifacts ─────────────────────────────────
+for file in $STAGED; do
+    case "$file" in
+        configs/matugen/generated/*)
+            echo -e "  ${YELLOW}⚠ REGENERABLE${NC}: $file — matugen regenerates this on theme change"
+            # Don't fail — just warn so user knows
+            ;;
+    esac
+done
+
+# ─── 5. Warn on new shell scripts without `set -euo pipefail` ─────────────
+for file in $STAGED; do
+    case "$file" in
+        scripts/**.sh|scripts/**/**/*.sh|scripts/**/**/**/*.sh)
+            # Skip library files (sourced, not executed — set -e doesn't propagate)
+            case "$file" in
+                scripts/lib/*|scripts/**/lib/*) continue ;;
+            esac
+            if ! grep -q "^set -euo pipefail" "$file" 2>/dev/null; then
+                echo -e "  ${YELLOW}⚠ MISSING set -euo pipefail${NC}: $file"
+                echo -e "      Add ${CYAN}set -euo pipefail${NC} after the shebang for fail-fast behavior."
+            fi
+            ;;
+    esac
+done
+
+# ─── 6. Rust: Formatierung & Lint (nur wenn Rust betroffen ist) ─────────────
+# Ohne dieses Gate sammeln sich Format- und Lint-Abweichungen unsichtbar an:
+# bei mehreren Agenten im selben Repo schreibt jeder seinen eigenen Stil.
+# 421 Format-Diffs und 33 Clippy-Befunde waren die Folge.
+if printf '%s\n' "$STAGED" | grep -qE '^(system/llm-agent/.*\.rs|system/llm-agent/orchestrator/(Cargo\.toml|Cargo\.lock|rustfmt\.toml))$'; then
+    RUST_ROOT="$(git rev-parse --show-toplevel)"
+    RUST_DIR="$RUST_ROOT/system/llm-agent/orchestrator"
+    echo -e "${CYAN}🦀 Rust fmt + clippy...${NC}"
+
+    _rust_cargo() {
+        if command -v cargo >/dev/null 2>&1; then
+            cargo "$@"
+        else
+            nix develop "$RUST_ROOT" --command cargo "$@"
+        fi
+    }
+
+    if ! ( cd "$RUST_DIR" && _rust_cargo fmt --all --check >/dev/null 2>&1 ); then
+        echo -e "  ${RED}✗ FORMAT${NC}: cargo fmt --check ist rot"
+        echo -e "      Fix: ${CYAN}cd system/llm-agent/orchestrator && cargo fmt --all${NC}"
+        FAIL=1
+    fi
+    if ! ( cd "$RUST_DIR" && _rust_cargo clippy --all-targets -- -D warnings >/dev/null 2>&1 ); then
+        echo -e "  ${RED}✗ CLIPPY${NC}: Befunde bei -D warnings"
+        echo -e "      Fix: ${CYAN}cd system/llm-agent/orchestrator && cargo clippy --all-targets${NC}"
+        FAIL=1
+    fi
+fi
+
+# ─── 7. Run fast dev pre-flight check if available ──────────────────────────
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+if [ -f "$ROOT/scripts/dev/dev-check.sh" ]; then
+    if ! bash "$ROOT/scripts/dev/dev-check.sh"; then
+        FAIL=1
+    fi
+fi
+
+# ─── Result ─────────────────────────────────────────────────────────────────
+if [ "$FAIL" -ne 0 ]; then
+    echo ""
+    echo -e "${RED}❌ Pre-commit FAILED${NC}"
+    echo -e "  Fix the issues above, or use ${YELLOW}git commit --no-verify${NC} to bypass."
+    exit 1
+fi
+
+echo -e "${GREEN}✓ Pre-commit checks passed${NC}"
+exit 0

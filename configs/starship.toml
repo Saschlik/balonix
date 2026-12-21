@@ -1,0 +1,125 @@
+# ==============================================================================
+# BalonixOS — Starship Prompt (Static Fallback Config)
+# ==============================================================================
+# Used automatically when Matugen has not generated starship.toml yet.
+# Mirrors configs/matugen/templates/starship.toml with calm Balonix defaults.
+# ==============================================================================
+
+"$schema" = "https://starship.rs/config-schema.json"
+
+add_newline = true
+right_format = ""
+continuation_prompt = "[· ](on_surface_variant)"
+
+format = "$username$hostname${env_var.BALONIX_SHELL}$directory$git_branch$git_state$git_status$nix_shell$python$jobs${env_var.BALONIX_DURATION}$status$character"
+
+palette = "balonix"
+
+[palettes.balonix]
+surface_container_high = "#272b26"
+on_surface = "#e0e4db"
+on_surface_variant = "#c1c9be"
+primary = "#9cd49f"
+on_primary = "#003913"
+primary_container = "#1d5128"
+on_primary_container = "#b7f1b9"
+secondary = "#b8ccb5"
+secondary_container = "#3a4b3a"
+on_secondary_container = "#d4e8d1"
+tertiary = "#a1ced7"
+tertiary_container = "#1f4d54"
+on_tertiary_container = "#bdeaf3"
+error = "#ffb4ab"
+on_error = "#690005"
+error_container = "#93000a"
+on_error_container = "#ffdad6"
+
+[username]
+show_always = false
+style_user = "bold fg:on_tertiary_container bg:tertiary_container"
+style_root = "bold fg:on_error bg:error"
+format = "([](tertiary_container)[$user]($style)[](tertiary_container) )"
+
+[hostname]
+ssh_only = true
+ssh_symbol = "󰌘 "
+style = "bold fg:on_tertiary_container bg:tertiary_container"
+format = "([](tertiary_container)[$ssh_symbol$hostname]($style)[](tertiary_container) )"
+
+[env_var.BALONIX_SHELL]
+variable = "BALONIX_SHELL"
+style = "bold fg:on_secondary_container bg:secondary_container"
+format = "[](secondary_container)[$env_value]($style)[](secondary_container) "
+
+[directory]
+truncation_length = 3
+truncate_to_repo = true
+truncation_symbol = "…/"
+read_only = " ro"
+style = "bold fg:on_surface bg:surface_container_high"
+read_only_style = "fg:error bg:surface_container_high"
+format = "[](surface_container_high)[$path]($style)[$read_only]($read_only_style)[](surface_container_high) "
+
+[git_branch]
+symbol = " "
+truncation_length = 24
+truncation_symbol = "…"
+style = "bold fg:on_primary_container bg:primary_container"
+format = "[](primary_container)[$symbol$branch]($style)[](primary_container) "
+
+[git_state]
+style = "bold error"
+format = "[$state($progress_current/$progress_total) ]($style)"
+
+[git_status]
+style = "bold primary"
+format = "([$all_status$ahead_behind]($style) )"
+modified = "•"
+staged = "+"
+untracked = "?"
+deleted = "×"
+renamed = "»"
+stashed = "*"
+ahead = "↑${count}"
+behind = "↓${count}"
+diverged = "↕↑${ahead_count}↓${behind_count}"
+conflicted = "!"
+
+[nix_shell]
+disabled = false
+symbol = " "
+style = "fg:tertiary"
+impure_msg = "nix"
+pure_msg = "nix-pure"
+format = "[$symbol$state]($style) "
+
+[python]
+detect_extensions = []
+detect_files = []
+detect_folders = []
+style = "fg:on_surface_variant"
+format = "[($virtualenv )]($style)"
+
+[jobs]
+threshold = 1
+symbol = "•"
+style = "fg:tertiary"
+format = "[$symbol$number]($style) "
+
+[env_var.BALONIX_DURATION]
+variable = "BALONIX_DURATION"
+style = "fg:on_surface_variant"
+format = "[󰔟 $env_value]($style) "
+
+[cmd_duration]
+disabled = true
+
+[status]
+disabled = false
+style = "bold fg:on_error_container bg:error_container"
+format = "([](error_container)[× $status]($style)[](error_container) )"
+
+[character]
+success_symbol = "[❯](bold primary)"
+error_symbol = "[❯](bold error)"
+vimcmd_symbol = "[❮](bold tertiary)"

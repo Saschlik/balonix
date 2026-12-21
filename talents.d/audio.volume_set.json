@@ -1,0 +1,43 @@
+{
+  "id": "audio.volume_set",
+  "title_de": "Lautstärke auf Prozent setzen",
+  "titles": {
+    "en": "Set volume to a percentage"
+  },
+  "anchor": "Lautstärke der Lautsprecher auf einen konkreten Prozentwert stellen",
+  "zone": "green",
+  "program": "wpctl",
+  "args": [
+    "set-volume",
+    "@DEFAULT_AUDIO_SINK@",
+    "{value}%"
+  ],
+  "patterns": [
+    {
+      "before": "lautstärke auf ",
+      "after": "%",
+      "lang": "de"
+    },
+    {
+      "before": "volume ",
+      "after": "%",
+      "lang": "en"
+    },
+    {
+      "before": "громкость ",
+      "after": "%",
+      "lang": "ru"
+    },
+    {
+      "before": "volume à ",
+      "after": "%",
+      "lang": "fr"
+    },
+    {
+      "before": "volumen ",
+      "after": "%",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 2000
+}

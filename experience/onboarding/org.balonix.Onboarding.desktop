@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=BalonixOS Welcome
+Name[de]=BalonixOS Einrichtung
+Comment=Guided First-Boot Setup, Theme, Browser & App Selection
+Comment[de]=Geführte Einrichtung für Look, Browser und eigene Programme
+Exec=balonix-onboarding %U
+Icon=applications-system-symbolic
+Terminal=false
+Categories=System;Settings;GTK;
+StartupNotify=true
+StartupWMClass=org.balonix.Onboarding
+Keywords=onboarding;welcome;setup;apps;browser;theme;einrichtung;willkommen;programme;

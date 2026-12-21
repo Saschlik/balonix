@@ -1,0 +1,86 @@
+# ==============================================================================
+# BALONIX - PERSONAL CONFIGURATION TEMPLATE
+# ==============================================================================
+# Copy this file to `personal.nix` in the same directory:
+#   cp personal.nix.example personal.nix
+#
+# Change the values to declare your username, package profiles, and your
+# personal network and hardware settings.
+#
+# IMPORTANT (Nix Flakes):
+# For the Flake to recognize your newly created `personal.nix` locally,
+# you must register it once in the Git index:
+#   git add -N -f personal.nix
+# ==============================================================================
+
+{ config, ... }:
+
+{
+  balonix = {
+    # 1. Your local system username and identity (creates user, groups, and home-manager paths)
+    username = "your_username";
+    userFullName = "Your Full Name";
+
+    # Localization, Timezone & Keymap (Level 2)
+    timeZone = "Europe/Berlin";        # e.g. "Europe/Berlin", "UTC", "America/New_York"
+    defaultLocale = "en_US.UTF-8";     # e.g. "en_US.UTF-8", "de_DE.UTF-8"
+    keyboardLayout = "de";             # e.g. "de", "us", "fr", "gb", "ch"
+    keyboardVariant = "";              # e.g. "", "us", "nodeadkeys", "mac"
+
+    # Default interactive login shell ("fish" | "zsh" | "bash" | "nushell")
+    defaultShell = "fish";
+
+    # 2. Your personal, private device settings
+    personal = {
+      # Active BalonixOS system/runtime path (automatically managed via /etc/balonix)
+      repoPath = "/etc/balonix";
+      # Optional separate 2-layer personal repository (created by default in ~/balonix-personal)
+      personalRepoPath = "/etc/balonix-personal";
+
+      # Optional personal user applications (choose via `balonix-onboarding` after install,
+      # Settings 2.0 → Apps, or declare nixpkgs attributes directly here):
+      # packages = with pkgs; [ ];
+
+      # Custom NordVPN or OpenVPN configuration
+      # Credentials are encrypted via Agenix (Level 0) in level0-secrets/agenix/
+      # and decrypted at boot into /run/agenix/nordvpn-creds.
+      nordvpn = {
+        enable = false;
+        server = "<VPN_SERVER>"; # or another .ovpn file
+        sha256 = "<VPN_OVPN_SHA>";
+      };
+    };
+
+    # 3. Hostname and network configuration (Level 2)
+    networking = {
+      hostName = "balonix-host";
+      disableIPv6 = false;          # Set to true if you want to disable IPv6
+      firewall = {
+        allowedTCPPorts = [];       # e.g. [ 22 8080 3000 ] for SSH or local dev servers
+        allowedUDPPorts = [];       # e.g. [ 51820 ] for WireGuard
+        vintagestory.enable = false; # Set to true to open ports for Vintage Story
+      };
+    };
+
+    # 4. Hardware settings (Level 2)
+    hardware = {
+      openrgb.enable = false;       # Enable if you use OpenRGB lighting services
+      zram.memoryPercent = 30;      # Swap compression percent of total RAM
+      nvidia.powerLimit = null;     # Power limit in Watts (e.g. 290)
+    };
+
+    # 5. Browser specific features
+    browser = {
+      firefox = {
+        disableRddSandbox = false;  # Set to true for legacy Nvidia cards if video rendering crashes
+      };
+    };
+
+    # 6. Display configuration for optimal Font Rendering
+    display = {
+      type = "lcd";                 # "lcd" | "oled" | "crt"
+      subpixelLayout = "rgb";       # "rgb" | "bgr" | "vrgb" | "vbgr" | "none"
+      hinting = "hintslight";       # "hintnone" | "hintslight" | "hintmedium" | "hintfull"
+    };
+  };
+}

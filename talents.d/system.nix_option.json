@@ -1,0 +1,38 @@
+{
+  "id": "system.nix_option",
+  "title_de": "NixOS-Option nachschlagen",
+  "titles": {
+    "en": "Look up a NixOS option"
+  },
+  "anchor": "Wert und Beschreibung einer NixOS-Option der eigenen Konfiguration nachschlagen",
+  "zone": "green",
+  "read_only": true,
+  "allow_question": true,
+  "program": "nixos-option",
+  "args": [
+    "{value}"
+  ],
+  "patterns": [
+    {
+      "before": "nix option ",
+      "lang": "de"
+    },
+    {
+      "before": "nixos option ",
+      "lang": "de"
+    },
+    {
+      "before": "nixos-option ",
+      "lang": "de"
+    },
+    {
+      "before": "nix option ",
+      "lang": "en"
+    },
+    {
+      "before": "nixos option ",
+      "lang": "en"
+    }
+  ],
+  "timeout_ms": 15000
+}

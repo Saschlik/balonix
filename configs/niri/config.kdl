@@ -1,0 +1,20 @@
+// This config is in the KDL format: https://kdl.dev
+// "/-" comments out the following node.
+// Check the wiki for a full description of the configuration:
+// https://yalter.github.io/niri/Configuration:-Introduction
+
+include "source/input.kdl"
+include "source/monitors.kdl"
+include "source/layout.kdl"
+include "source/autostart.kdl"
+include "source/settings.kdl"
+include "source/animations.kdl"
+include "source/window-rules.kdl"
+// Generierte Schicht der Einstellungs-App (ADR-0008). Darf leer sein, muss
+// aber existieren — Niri bricht bei einem Include auf eine fehlende Datei ab.
+// Doppelte Schlüssel über Includes sind gültig; dieser Include steht zuletzt
+// und gewinnt damit gegen gleichnamige Werte in settings/*.kdl.
+include "../../state/generated/niri.kdl"
+include "source/keybinds.kdl"
+include "source/transparency.kdl"
+include "source/user-overrides.kdl"

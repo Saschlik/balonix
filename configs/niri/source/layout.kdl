@@ -1,0 +1,123 @@
+// ============================================
+// LAYOUT CONFIGURATION
+// ============================================
+// Settings that influence how windows are positioned and sized.
+// Find more information on the wiki:
+// https://yalter.github.io/niri/Configuration:-Layout
+
+layout {
+    // Macht die Standard-Hintergrundfarbe der Workspaces transparent,
+    // damit das statische Backdrop-Wallpaper durchscheint.
+    background-color "transparent"
+
+    // Set gaps around windows in logical pixels.
+    gaps 12
+    // When to center a column when changing focus, options are:
+    // - "never", default behavior, focusing an off-screen column will keep at the left
+    //   or right edge of the screen.
+    // - "always", the focused column will always be centered.
+    // - "on-overflow", focusing a column will center it if it doesn't fit
+    //   together with the previously focused column.
+    center-focused-column "never"
+
+    // You can customize the widths that "switch-preset-column-width" (Mod+R) toggles between.
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+        proportion 1.0
+    }
+
+    // You can also customize the heights that "switch-preset-window-height" (Mod+Shift+R) toggles between.
+    preset-window-heights {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+        proportion 1.0
+    }
+
+    // You can change the default width of the new windows.
+    default-column-width { proportion 0.5; }
+
+    // --- Focus Ring ---
+    focus-ring {
+        off
+
+        width 2
+        // active-color "#89b4fa"
+        // inactive-color "#45475a"
+
+        // You can also use gradients. They take precedence over solid colors.
+        // active-gradient from="#80c8ff" to="#c7ff7f" angle=45
+        // inactive-gradient from="#505050" to="#808080" angle=45 relative-to="workspace-view"
+    }
+
+    // --- Border ---
+    border {
+        off
+
+        width 1
+        // active-color "#89b4fa"
+        // inactive-color "#45475a"
+        urgent-color "#9b0000"
+
+        // Gradients example:
+        // active-gradient from="#e5989b" to="#ffb4a2" angle=45 relative-to="workspace-view" in="oklch longer hue"
+    }
+
+    // --- Shadows ---
+    shadow {
+        on
+
+        // Draw shadow behind the window as well (nice with transparent/blurred windows).
+        draw-behind-window true
+
+        softness 20
+        spread 4
+        offset x=0 y=4
+        color "#00000060"
+    }
+
+
+
+    // --- Struts ---
+    // Zwei Kreise mit Gap dazwischen — daraus folgt der Strut.
+    //   strutSide = g + 36 + g + 36 = 2g + 72 = 96 (Strut endet am 2. Kreis)
+    //   Kreise bei 12..48 und 60..96, alle Abstaende 12
+    //   strutTop  = g + 36 = 48
+    //   Fenster 1704 x 1008 (Format frei)
+    struts {
+        left 96
+        right 96
+        top 48
+    }
+}
+
+overview {
+    zoom 0.5
+    workspace-shadow {
+        off
+    }
+}
+
+recent-windows {
+    debounce-ms 750
+    open-delay-ms 150
+
+    highlight {
+        padding 20
+        corner-radius 16
+    }
+
+    previews {
+        max-height 480
+        max-scale 0.5
+    }
+
+    binds {
+        Alt+Tab         { next-window; }
+        Alt+Shift+Tab   { previous-window; }
+        Alt+grave       { next-window     filter="app-id"; }
+        Alt+Shift+grave { previous-window filter="app-id"; }
+    }
+}

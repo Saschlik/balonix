@@ -1,0 +1,46 @@
+{
+  "id": "audio.volume_up",
+  "title_de": "Lautstärke erhöhen",
+  "titles": {
+    "en": "Turn the volume up"
+  },
+  "anchor": "Lautstärke der Lautsprecher etwas erhöhen, lauter machen",
+  "zone": "green",
+  "program": "wpctl",
+  "args": [
+    "set-volume",
+    "@DEFAULT_AUDIO_SINK@",
+    "5%+"
+  ],
+  "patterns": [
+    {
+      "before": "lauter",
+      "lang": "de"
+    },
+    {
+      "before": "ton lauter",
+      "lang": "de"
+    },
+    {
+      "before": "volume up",
+      "lang": "en"
+    },
+    {
+      "before": "louder",
+      "lang": "en"
+    },
+    {
+      "before": "громче",
+      "lang": "ru"
+    },
+    {
+      "before": "plus fort",
+      "lang": "fr"
+    },
+    {
+      "before": "más alto",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 2000
+}

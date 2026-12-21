@@ -1,0 +1,51 @@
+{
+  "id": "system.ip_address",
+  "title_de": "IP-Adressen anzeigen",
+  "titles": {
+    "en": "Show IP addresses"
+  },
+  "anchor": "Zeigt die IP-Adressen und Netzwerk-Schnittstellen des Rechners",
+  "zone": "green",
+  "read_only": true,
+  "allow_question": true,
+  "program": "ip",
+  "args": [
+    "-brief",
+    "address"
+  ],
+  "patterns": [
+    {
+      "before": "ip adresse",
+      "lang": "de"
+    },
+    {
+      "before": "meine ip",
+      "lang": "de"
+    },
+    {
+      "before": "welche ip",
+      "lang": "de"
+    },
+    {
+      "before": "ip address",
+      "lang": "en"
+    },
+    {
+      "before": "what is my ip",
+      "lang": "en"
+    },
+    {
+      "before": "мой ip",
+      "lang": "ru"
+    },
+    {
+      "before": "mon ip",
+      "lang": "fr"
+    },
+    {
+      "before": "mi ip",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 2000
+}

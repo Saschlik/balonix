@@ -1,0 +1,4350 @@
+{
+ "version": 2,
+ "dim": 768,
+ "count": 1085,
+ "source": "state/generated/catalog.json",
+ "catalog_sha256": "03cd133686a21a4eb1cba578d5eae7afca242ea20b673546ec65cb52ad775cd6",
+ "bin_sha256": "b00e63384914591fc562097d665bc82f709104c261757ca2571d523ff5e91b63",
+ "items": [
+  {
+   "id": "ai_add_index_folder",
+   "text": "Ordner hinzufügen"
+  },
+  {
+   "id": "ai_add_index_folder",
+   "text": "Add folder"
+  },
+  {
+   "id": "ai_add_index_folder",
+   "text": "ai memory"
+  },
+  {
+   "id": "ai_add_index_folder",
+   "text": "ordner überwachen"
+  },
+  {
+   "id": "ai_add_index_folder",
+   "text": "ordner indexieren"
+  },
+  {
+   "id": "ai_add_index_folder",
+   "text": "projektordner"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "Neu indexieren"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "Reindex"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "ai memory"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "index neu bauen"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "wissen neu indexieren"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "reindex"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "dokumente neu einlesen"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "indexieren"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "wissensindex"
+  },
+  {
+   "id": "ai_reindex_now",
+   "text": "wissen neu einlesen"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "Ordner aus Index entfernen"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "Remove folder from index"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "ai persona"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "ordner entfernen"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "aus dem index nehmen"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "nicht mehr durchsuchen"
+  },
+  {
+   "id": "ai_remove_index_folder",
+   "text": "ordner rausnehmen"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "Routing-Stufe anzeigen"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "Show routing telemetry"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "ai harness"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "show"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "routing"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "telemetry"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "routing-stufe"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "anzeigen"
+  },
+  {
+   "id": "ai_set_harness_config",
+   "text": "routing-telemetry"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "Name"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "Name"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "ai persona"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "persona"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "charakter"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "ton von balo"
+  },
+  {
+   "id": "ai_set_persona_field",
+   "text": "assistent einstellen"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "Spracheingabe & Diktat aktivieren"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "Enable Speech-to-Text & Dictation"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "ai persona"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "enable"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "speech-to-text"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "dictation"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "spracheingabe"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "diktat"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "aktivieren"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "stt-enable"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "whisper"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "model"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "whisper-modell"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "stt-model"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "recognition"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "language"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "erkennungssprache"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "stt-lang"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "pause"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "media"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "during"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "medien"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "bei"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "pausieren"
+  },
+  {
+   "id": "ai_set_stt_field",
+   "text": "stt-auto-pause"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "Sprachausgabe & Vorlesen aktivieren"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "Enable Text-to-Speech (TTS)"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "ai persona"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "enable"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "text-to-speech"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "tts"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "sprachausgabe"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "vorlesen"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "aktivieren"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "tts-enable"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "piper"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "voice"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "piper-stimme"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "tts-voice"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "speaking"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "speed"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "sprechgeschwindigkeit"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "tts-speed"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "read"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "replies"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "aloud"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "bei"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "spracheingabe"
+  },
+  {
+   "id": "ai_set_tts_field",
+   "text": "tts-auto-voice"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "ai persona"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "talent"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "talente"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "begabung"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "fähigkeit"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "skill"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "niri talent"
+  },
+  {
+   "id": "ai_toggle_talent",
+   "text": "execute talent"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "Stimme anhören"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "Preview voice"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "ai persona"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "preview"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "voice"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "stimme"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "anhören"
+  },
+  {
+   "id": "ai_tts_test",
+   "text": "tts-test"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "Letzte KI-Aktion zurückrollen"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "Undo last AI action"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "ai harness"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "undo"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "last"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "action"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "letzte"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "ki-aktion"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "zurückrollen"
+  },
+  {
+   "id": "ai_undo_last",
+   "text": "undo-last"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "Paket installieren"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "Install Nix package"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "apps packages"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "paket installieren"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "app installieren"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "programm installieren"
+  },
+  {
+   "id": "apps_nix_install",
+   "text": "install package"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "Änderungen aktivieren"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "Activate changes"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "apps packages"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "rebuild"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "system neu bauen"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "übernehmen"
+  },
+  {
+   "id": "apps_nix_rebuild",
+   "text": "aktivieren"
+  },
+  {
+   "id": "apps_nix_search",
+   "text": "Pakete suchen"
+  },
+  {
+   "id": "apps_nix_search",
+   "text": "Search packages"
+  },
+  {
+   "id": "apps_nix_search",
+   "text": "apps packages"
+  },
+  {
+   "id": "apps_nix_search",
+   "text": "paket suchen"
+  },
+  {
+   "id": "apps_nix_search",
+   "text": "nix suchen"
+  },
+  {
+   "id": "apps_nix_search",
+   "text": "software suchen"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "Paket deinstallieren"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "Uninstall Nix package"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "apps packages"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "deinstallieren"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "paket entfernen"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "paket deinstallieren"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "uninstall"
+  },
+  {
+   "id": "apps_nix_uninstall",
+   "text": "wieder loswerden"
+  },
+  {
+   "id": "apps_set_default_browser",
+   "text": "Browser"
+  },
+  {
+   "id": "apps_set_default_browser",
+   "text": "Browser"
+  },
+  {
+   "id": "apps_set_default_browser",
+   "text": "apps standard"
+  },
+  {
+   "id": "apps_set_default_browser",
+   "text": "standardbrowser"
+  },
+  {
+   "id": "apps_set_default_browser",
+   "text": "browser ändern"
+  },
+  {
+   "id": "apps_set_default_browser",
+   "text": "default browser"
+  },
+  {
+   "id": "apps_set_default_editor",
+   "text": "Standard-Editor / IDE"
+  },
+  {
+   "id": "apps_set_default_editor",
+   "text": "Default editor / IDE"
+  },
+  {
+   "id": "apps_set_default_editor",
+   "text": "apps standard"
+  },
+  {
+   "id": "apps_set_default_editor",
+   "text": "standard editor"
+  },
+  {
+   "id": "apps_set_default_editor",
+   "text": "texteditor ändern"
+  },
+  {
+   "id": "apps_set_default_file_manager",
+   "text": "Dateimanager"
+  },
+  {
+   "id": "apps_set_default_file_manager",
+   "text": "File manager"
+  },
+  {
+   "id": "apps_set_default_file_manager",
+   "text": "apps standard"
+  },
+  {
+   "id": "apps_set_default_file_manager",
+   "text": "dateimanager"
+  },
+  {
+   "id": "apps_set_default_file_manager",
+   "text": "dateiverwaltung"
+  },
+  {
+   "id": "apps_set_default_file_manager",
+   "text": "file manager"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "Nächstes Gerät"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "Next device"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "audio output"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "next"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "device"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "nächstes"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "gerät"
+  },
+  {
+   "id": "audio_cycle_sink",
+   "text": "cycle"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "Nächstes Mikrofon"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "Next microphone"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "audio input"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "nächstes mikrofon"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "mikrofon wechseln"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "next microphone"
+  },
+  {
+   "id": "audio_cycle_source",
+   "text": "switch microphone"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "Standard-Ausgabe"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "Default output"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "audio output"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "standard ausgabe"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "ausgabegerät"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "standardgerät"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "standard eingabe"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "gerät wechseln"
+  },
+  {
+   "id": "audio_set_default",
+   "text": "default sink"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "Puffergröße (Samples)"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "Buffer size (samples)"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "audio latency"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "buffer"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "size"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "samples"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "puffergröße"
+  },
+  {
+   "id": "audio_set_latency",
+   "text": "quantum"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "Surround-Profil"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "Surround profile"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "audio surround"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "surround"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "profile"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "surround-profil"
+  },
+  {
+   "id": "audio_set_surround",
+   "text": "surround-profile"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "Lautstärke"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "Volume"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "audio output"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "lauter"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "leiser"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "ton lauter"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "ton leiser"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "lautstärke"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "volume"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "lauter machen"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "leiser machen"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "laut"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "leise"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "mikrofon lauter"
+  },
+  {
+   "id": "audio_set_volume",
+   "text": "eingangspegel"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "Mikrofon stummschalten"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "Mute microphone"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "audio input"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "mikrofon stumm"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "mikro stumm"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "mikrofon stummschalten"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "mikrofon aus"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "mic mute"
+  },
+  {
+   "id": "audio_toggle_mic_mute",
+   "text": "mute microphone"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "Ausgabe stummschalten"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "Mute output"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "audio output"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "stumm"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "mute"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "ton aus"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "stummschalten"
+  },
+  {
+   "id": "audio_toggle_mute",
+   "text": "stumm schalten"
+  },
+  {
+   "id": "bluetooth_connect",
+   "text": "Bluetooth-Gerät verbinden"
+  },
+  {
+   "id": "bluetooth_connect",
+   "text": "Connect Bluetooth device"
+  },
+  {
+   "id": "bluetooth_connect",
+   "text": "network bluetooth"
+  },
+  {
+   "id": "bluetooth_connect",
+   "text": "bluetooth gerät verbinden"
+  },
+  {
+   "id": "bluetooth_connect",
+   "text": "bluetooth verbinden"
+  },
+  {
+   "id": "bluetooth_connect",
+   "text": "kopfhörer verbinden"
+  },
+  {
+   "id": "bluetooth_disconnect",
+   "text": "Bluetooth-Gerät trennen"
+  },
+  {
+   "id": "bluetooth_disconnect",
+   "text": "Disconnect Bluetooth device"
+  },
+  {
+   "id": "bluetooth_disconnect",
+   "text": "network bluetooth"
+  },
+  {
+   "id": "bluetooth_disconnect",
+   "text": "bluetooth gerät trennen"
+  },
+  {
+   "id": "bluetooth_disconnect",
+   "text": "bluetooth trennen"
+  },
+  {
+   "id": "bluetooth_disconnect",
+   "text": "kopfhörer trennen"
+  },
+  {
+   "id": "bluetooth_pair",
+   "text": "network bluetooth"
+  },
+  {
+   "id": "bluetooth_pair",
+   "text": "bluetooth koppeln"
+  },
+  {
+   "id": "bluetooth_pair",
+   "text": "gerät koppeln"
+  },
+  {
+   "id": "bluetooth_pair",
+   "text": "bluetooth verbinden"
+  },
+  {
+   "id": "bluetooth_pair",
+   "text": "pair bluetooth"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "In der Nähe suchen"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "Scan nearby devices"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "network bluetooth"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "bluetooth suchen"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "bluetooth scan"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "geräte suchen"
+  },
+  {
+   "id": "bluetooth_scan",
+   "text": "bluetooth kopplung"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "Kalender hinzufügen"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "Add calendar"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "locale calendar"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "kalender hinzufügen"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "kalender abonnieren"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "ics hinzufügen"
+  },
+  {
+   "id": "calendar_add_source",
+   "text": "kalender eintragen"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "Kalenderquelle entfernen"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "Remove calendar source"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "locale calendar"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "kalender entfernen"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "kalenderquelle entfernen"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "kalender löschen"
+  },
+  {
+   "id": "calendar_remove_source",
+   "text": "remove calendar"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "Abgleich"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "Synchronisation"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "locale calendar"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "kalender abgleichen"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "synchronisieren"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "jetzt synchronisieren"
+  },
+  {
+   "id": "calendar_sync_now",
+   "text": "kalender aktualisieren"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "Tastatur-Akustik aktivieren"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "Enable keyboard acoustics"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "enable"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "keyboard"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "acoustics"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "tastatur-akustik"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "aktivieren"
+  },
+  {
+   "id": "clickclick_set_active",
+   "text": "cc-active"
+  },
+  {
+   "id": "clickclick_set_event_volume",
+   "text": "Event-Lautstärke"
+  },
+  {
+   "id": "clickclick_set_event_volume",
+   "text": "Event volume"
+  },
+  {
+   "id": "clickclick_set_event_volume",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_event_volume",
+   "text": "event lautstärke"
+  },
+  {
+   "id": "clickclick_set_event_volume",
+   "text": "systemton lautstärke"
+  },
+  {
+   "id": "clickclick_set_event_volume",
+   "text": "ui lautstärke"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "Desktop-Eventsounds"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "Desktop event sounds"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "eventsounds"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "system sounds"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "ui töne"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "benachrichtigungston"
+  },
+  {
+   "id": "clickclick_set_events",
+   "text": "desktop sounds"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "Organische Variation (Humanize)"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "Organic variation (Humanize)"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "organic"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "variation"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "humanize"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "organische"
+  },
+  {
+   "id": "clickclick_set_humanize",
+   "text": "cc-humanize"
+  },
+  {
+   "id": "clickclick_set_mice",
+   "text": "Mausklick-Akustik"
+  },
+  {
+   "id": "clickclick_set_mice",
+   "text": "Mouse click acoustics"
+  },
+  {
+   "id": "clickclick_set_mice",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_mice",
+   "text": "mausklick sound"
+  },
+  {
+   "id": "clickclick_set_mice",
+   "text": "mausklick akustik"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "Klang-Profil (Preset)"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "Sound preset"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "sound"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "preset"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "klang-profil"
+  },
+  {
+   "id": "clickclick_set_preset",
+   "text": "cc-preset"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "Audio-Ausgangsrouting"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "Audio output routing"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "audio"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "output"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "routing"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "audio-ausgangsrouting"
+  },
+  {
+   "id": "clickclick_set_routing",
+   "text": "cc-routing"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "Tasten-Lautstärke"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "Keystroke volume"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "audio clickclick"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "keystroke"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "volume"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "tasten-lautstärke"
+  },
+  {
+   "id": "clickclick_set_volume",
+   "text": "cc-volume"
+  },
+  {
+   "id": "delete_old_generations",
+   "text": "Ältere Rückkehr-Punkte löschen"
+  },
+  {
+   "id": "delete_old_generations",
+   "text": "Remove older restore points"
+  },
+  {
+   "id": "delete_old_generations",
+   "text": "system generations"
+  },
+  {
+   "id": "delete_old_generations",
+   "text": "generationen löschen"
+  },
+  {
+   "id": "delete_old_generations",
+   "text": "alte generationen"
+  },
+  {
+   "id": "delete_old_generations",
+   "text": "aufräumen"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "Monitore automatisch ausrichten"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "Auto-align monitors"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "display arrangement"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "auto-align"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "monitors"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "monitore"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "automatisch"
+  },
+  {
+   "id": "display_auto_align",
+   "text": "ausrichten"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "Bildschirme identifizieren"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "Identify displays"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "display monitors"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "bildschirme zeigen"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "welche nummer"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "monitor nummern"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "bildschirme identifizieren"
+  },
+  {
+   "id": "display_identify_monitors",
+   "text": "identify displays"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "Helligkeit (DDC/CI)"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "Brightness (DDC/CI)"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "display monitors"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "heller"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "dunkler"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "helligkeit"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "brightness"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "bildschirm heller"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "bildschirm dunkler"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "bild dunkler"
+  },
+  {
+   "id": "display_set_brightness",
+   "text": "licht dimmen"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "ICC-Farbprofil"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "ICC color profile"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "display monitors"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "icc"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "farbprofil"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "color profile"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "kalibrierung"
+  },
+  {
+   "id": "display_set_icc_profile",
+   "text": "colord"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "Auflösung & Bildwiederholrate"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "Resolution & refresh rate"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "display monitors"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "auflösung"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "resolution"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "bildwiederholrate"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "hz"
+  },
+  {
+   "id": "display_set_monitor_mode",
+   "text": "monitor modus"
+  },
+  {
+   "id": "display_set_monitor_scale",
+   "text": "Monitor-Skalierung"
+  },
+  {
+   "id": "display_set_monitor_scale",
+   "text": "Monitor scale"
+  },
+  {
+   "id": "display_set_monitor_scale",
+   "text": "display monitors"
+  },
+  {
+   "id": "display_set_monitor_scale",
+   "text": "monitor"
+  },
+  {
+   "id": "display_set_monitor_scale",
+   "text": "scale"
+  },
+  {
+   "id": "display_set_monitor_scale",
+   "text": "monitor-skalierung"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "Drehung / Ausrichtung"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "Orientation / Transform"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "display monitors"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "orientation"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "transform"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "drehung"
+  },
+  {
+   "id": "display_set_monitor_transform",
+   "text": "ausrichtung"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "Farbtemperatur"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "Color temperature"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "display nightlight"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "color"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "temperature"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "farbtemperatur"
+  },
+  {
+   "id": "display_set_nightlight_temp",
+   "text": "nightlight-temp"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "Nachtlicht"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "Night light"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "display nightlight"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "nachtlicht"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "night light"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "blaulicht"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "warmes licht"
+  },
+  {
+   "id": "display_toggle_nightlight",
+   "text": "augenschonend"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "Nicht stören automatisieren"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "Automate do not disturb"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "desktop dnd"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "nicht stören"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "dnd"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "ruhe"
+  },
+  {
+   "id": "dnd_toggle_calendar_auto",
+   "text": "benachrichtigungen aus"
+  },
+  {
+   "id": "input_set_accel_profile",
+   "text": "Beschleunigung"
+  },
+  {
+   "id": "input_set_accel_profile",
+   "text": "Acceleration"
+  },
+  {
+   "id": "input_set_accel_profile",
+   "text": "input pointer"
+  },
+  {
+   "id": "input_set_accel_profile",
+   "text": "acceleration"
+  },
+  {
+   "id": "input_set_accel_profile",
+   "text": "beschleunigung"
+  },
+  {
+   "id": "input_set_accel_profile",
+   "text": "profile"
+  },
+  {
+   "id": "input_set_accel_speed",
+   "text": "Geschwindigkeit"
+  },
+  {
+   "id": "input_set_accel_speed",
+   "text": "Speed"
+  },
+  {
+   "id": "input_set_accel_speed",
+   "text": "input pointer"
+  },
+  {
+   "id": "input_set_accel_speed",
+   "text": "speed"
+  },
+  {
+   "id": "input_set_accel_speed",
+   "text": "geschwindigkeit"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "Anschlagverzögerung"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "Repeat delay"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "input keyboard"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "repeat"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "delay"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "anschlagverzögerung"
+  },
+  {
+   "id": "input_set_repeat_delay",
+   "text": "repeat-delay"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "Wiederholrate"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "Repeat rate"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "input keyboard"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "repeat"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "rate"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "wiederholrate"
+  },
+  {
+   "id": "input_set_repeat_rate",
+   "text": "repeat-rate"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "Obere Stift-Taste"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "Upper stylus button"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "upper"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "stylus"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "button"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "obere"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "stift-taste"
+  },
+  {
+   "id": "input_set_tablet_button",
+   "text": "tablet-button"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "Tablet steuert"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "Tablet maps to"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "tablet auf monitor"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "stift auf monitor"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "tablet zuordnen"
+  },
+  {
+   "id": "input_set_tablet_output",
+   "text": "tablet bildschirm"
+  },
+  {
+   "id": "input_set_tablet_scroll_step",
+   "text": "Ring-Scrollschritt"
+  },
+  {
+   "id": "input_set_tablet_scroll_step",
+   "text": "Ring scroll step"
+  },
+  {
+   "id": "input_set_tablet_scroll_step",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_set_tablet_scroll_step",
+   "text": "ring scrollen"
+  },
+  {
+   "id": "input_set_tablet_scroll_step",
+   "text": "stift scrollschritt"
+  },
+  {
+   "id": "input_set_tablet_scroll_step",
+   "text": "ring schritt"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "Zeigergeschwindigkeit"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "Cursor speed"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "stift geschwindigkeit"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "stift schneller"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "tablet speed"
+  },
+  {
+   "id": "input_set_tablet_speed",
+   "text": "stift langsamer"
+  },
+  {
+   "id": "input_set_touchpad_profile",
+   "text": "Beschleunigung (Touchpad)"
+  },
+  {
+   "id": "input_set_touchpad_profile",
+   "text": "Acceleration (Touchpad)"
+  },
+  {
+   "id": "input_set_touchpad_profile",
+   "text": "input touchpad"
+  },
+  {
+   "id": "input_set_touchpad_profile",
+   "text": "touchpad beschleunigung"
+  },
+  {
+   "id": "input_set_touchpad_profile",
+   "text": "touchpad profil"
+  },
+  {
+   "id": "input_set_touchpad_speed",
+   "text": "Zeigergeschwindigkeit (Touchpad)"
+  },
+  {
+   "id": "input_set_touchpad_speed",
+   "text": "Pointer speed (Touchpad)"
+  },
+  {
+   "id": "input_set_touchpad_speed",
+   "text": "input touchpad"
+  },
+  {
+   "id": "input_set_touchpad_speed",
+   "text": "touchpad geschwindigkeit"
+  },
+  {
+   "id": "input_set_touchpad_speed",
+   "text": "touchpad tempo"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "Belegung"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "Layout"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "input keyboard"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "tastaturlayout"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "keyboard layout"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "deutsch layout"
+  },
+  {
+   "id": "input_set_xkb_layout",
+   "text": "us layout"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "Fokus folgt der Maus"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "Focus follows mouse"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "input keyboard"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "focus"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "follows"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "mouse"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "fokus"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "folgt"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "maus"
+  },
+  {
+   "id": "input_toggle_focus_follows_mouse",
+   "text": "focus-follows"
+  },
+  {
+   "id": "input_toggle_handedness",
+   "text": "Linkshänder"
+  },
+  {
+   "id": "input_toggle_handedness",
+   "text": "Left-handed"
+  },
+  {
+   "id": "input_toggle_handedness",
+   "text": "input pointer"
+  },
+  {
+   "id": "input_toggle_handedness",
+   "text": "linkshänder"
+  },
+  {
+   "id": "input_toggle_handedness",
+   "text": "maustasten tauschen"
+  },
+  {
+   "id": "input_toggle_handedness",
+   "text": "handedness"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "Aktive Bildschirmecke (Hot-Corner)"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "Active screen corner (Hot Corner)"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "desktop niri layout"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "active"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "screen"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "corner"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "hot"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "aktive"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "bildschirmecke"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "hot-corner"
+  },
+  {
+   "id": "input_toggle_hot_corners",
+   "text": "hot-corners"
+  },
+  {
+   "id": "input_toggle_natural_scroll",
+   "text": "Natürliches Scrollen"
+  },
+  {
+   "id": "input_toggle_natural_scroll",
+   "text": "Natural scrolling"
+  },
+  {
+   "id": "input_toggle_natural_scroll",
+   "text": "input pointer"
+  },
+  {
+   "id": "input_toggle_natural_scroll",
+   "text": "natürliches scrollen"
+  },
+  {
+   "id": "input_toggle_natural_scroll",
+   "text": "natural scroll"
+  },
+  {
+   "id": "input_toggle_natural_scroll",
+   "text": "scrollrichtung"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "NumLock beim Start aktivieren"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "Enable NumLock on startup"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "input keyboard"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "enable"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "numlock"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "startup"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "beim"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "start"
+  },
+  {
+   "id": "input_toggle_numlock",
+   "text": "aktivieren"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "Tablett deaktivieren"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "Disable tablet"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "disable"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "tablet"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "tablett"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "deaktivieren"
+  },
+  {
+   "id": "input_toggle_tablet",
+   "text": "tablet-off"
+  },
+  {
+   "id": "input_toggle_tablet_left_handed",
+   "text": "Linkshänder"
+  },
+  {
+   "id": "input_toggle_tablet_left_handed",
+   "text": "Left-handed"
+  },
+  {
+   "id": "input_toggle_tablet_left_handed",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_toggle_tablet_left_handed",
+   "text": "tablet linkshänder"
+  },
+  {
+   "id": "input_toggle_tablet_left_handed",
+   "text": "stift linkshänder"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "Maus-Modus"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "Mouse mode"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "mouse"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "mode"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "maus-modus"
+  },
+  {
+   "id": "input_toggle_tablet_mouse_mode",
+   "text": "tablet-mouse"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "Ringrichtung umkehren"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "Invert ring direction"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "input tablet"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "ringrichtung"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "scrollen umkehren"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "ring rückwärts"
+  },
+  {
+   "id": "input_toggle_tablet_scroll_invert",
+   "text": "stift scroll invertieren"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "Beim Tippen deaktivieren"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "Disable while typing"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "input touchpad"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "disable"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "while"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "typing"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "beim"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "tippen"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "deaktivieren"
+  },
+  {
+   "id": "input_toggle_touchpad_dwt",
+   "text": "dwt"
+  },
+  {
+   "id": "input_toggle_touchpad_natural_scroll",
+   "text": "Natürliches Scrollen (Touchpad)"
+  },
+  {
+   "id": "input_toggle_touchpad_natural_scroll",
+   "text": "Natural scrolling (Touchpad)"
+  },
+  {
+   "id": "input_toggle_touchpad_natural_scroll",
+   "text": "input touchpad"
+  },
+  {
+   "id": "input_toggle_touchpad_natural_scroll",
+   "text": "touchpad scrollrichtung"
+  },
+  {
+   "id": "input_toggle_touchpad_natural_scroll",
+   "text": "touchpad scrollen"
+  },
+  {
+   "id": "input_toggle_touchpad_tap",
+   "text": "Tippen zum Klicken"
+  },
+  {
+   "id": "input_toggle_touchpad_tap",
+   "text": "Tap to click"
+  },
+  {
+   "id": "input_toggle_touchpad_tap",
+   "text": "input touchpad"
+  },
+  {
+   "id": "input_toggle_touchpad_tap",
+   "text": "tap to click"
+  },
+  {
+   "id": "input_toggle_touchpad_tap",
+   "text": "touchpad tippen"
+  },
+  {
+   "id": "input_toggle_touchpad_tap",
+   "text": "klopfen"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "Zeiger springt zum Fokus"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "Pointer jumps to focus"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "input pointer"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "zeiger springt"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "maus folgt fokus"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "zeiger zum fokus"
+  },
+  {
+   "id": "input_toggle_warp_mouse",
+   "text": "warp mouse"
+  },
+  {
+   "id": "internal:font_picker",
+   "text": "Schriftart installieren"
+  },
+  {
+   "id": "internal:font_picker",
+   "text": "Install font"
+  },
+  {
+   "id": "internal:font_picker",
+   "text": "misc internal:font"
+  },
+  {
+   "id": "internal:font_picker",
+   "text": "schriftart installieren"
+  },
+  {
+   "id": "internal:font_picker",
+   "text": "font installieren"
+  },
+  {
+   "id": "internal:font_picker",
+   "text": "ttf installieren"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "Monitore visuell anordnen"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "Visual monitor arrangement"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "misc internal:launch"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "visual"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "monitor"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "arrangement"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "monitore"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "visuell"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "anordnen"
+  },
+  {
+   "id": "internal:launch_niri_canvas",
+   "text": "monitors-canvas"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "Nach Updates suchen"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "Check for updates"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "system updates"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "check"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "updates"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "nach"
+  },
+  {
+   "id": "internal:update_check",
+   "text": "suchen"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "Änderungen in settings/ verwerfen"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "Discard changes in settings/"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "misc ledger"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "verwerfen"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "zurücksetzen"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "änderungen verwerfen"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "git rollback"
+  },
+  {
+   "id": "ledger_rollback",
+   "text": "kdl rollback"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "Sprache"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "Language"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "locale language"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "sprache"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "language"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "deutsch"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "englisch"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "zeitzone"
+  },
+  {
+   "id": "locale_set_field",
+   "text": "region"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "MCP-Server hinzufügen"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "Add MCP server"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "ai mcp"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "mcp hinzufügen"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "server hinzufügen"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "werkzeugserver hinzufügen"
+  },
+  {
+   "id": "mcp_add_server",
+   "text": "mcp eintragen"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "MCP-Server entfernen"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "Remove MCP server"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "ai mcp"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "mcp server entfernen"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "mcp server löschen"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "server abmelden"
+  },
+  {
+   "id": "mcp_remove_server",
+   "text": "werkzeugserver entfernen"
+  },
+  {
+   "id": "mcp_toggle_server",
+   "text": "ai mcp"
+  },
+  {
+   "id": "mcp_toggle_server",
+   "text": "mcp"
+  },
+  {
+   "id": "mcp_toggle_server",
+   "text": "server"
+  },
+  {
+   "id": "mcp_toggle_server",
+   "text": "blender verbinden"
+  },
+  {
+   "id": "mcp_toggle_server",
+   "text": "connector"
+  },
+  {
+   "id": "mcp_toggle_server",
+   "text": "werkzeug verbinden"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "Mit geschütztem WLAN verbinden"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "Connect to protected Wi-Fi"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "network wifi"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "wlan verbinden"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "wifi verbinden"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "netzwerk verbinden"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "mit netzwerk verbinden"
+  },
+  {
+   "id": "network_connect_wifi",
+   "text": "ssid"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "Nach Netzwerken suchen"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "Scan for networks"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "network wifi"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "netzwerke suchen"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "wlan suchen"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "wlan scan"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "netzwerkscan"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "rescan"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "networks"
+  },
+  {
+   "id": "network_rescan_wifi",
+   "text": "netzliste"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "Bluetooth"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "Bluetooth"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "network bluetooth"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "bluetooth"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "bt"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "bluetooth aus"
+  },
+  {
+   "id": "network_toggle_bluetooth",
+   "text": "bluetooth an"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "WLAN"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "Wi-Fi"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "network wifi"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "wlan"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "wifi"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "funknetz"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "wlan aus"
+  },
+  {
+   "id": "network_toggle_wifi",
+   "text": "wlan an"
+  },
+  {
+   "id": "niri_anim_set_slowdown",
+   "text": "Animations-Tempo (Slowdown)"
+  },
+  {
+   "id": "niri_anim_set_slowdown",
+   "text": "Animation speed (slowdown)"
+  },
+  {
+   "id": "niri_anim_set_slowdown",
+   "text": "desktop niri animations"
+  },
+  {
+   "id": "niri_anim_set_slowdown",
+   "text": "animations tempo"
+  },
+  {
+   "id": "niri_anim_set_slowdown",
+   "text": "animation geschwindigkeit"
+  },
+  {
+   "id": "niri_anim_toggle",
+   "text": "Fenster- & Workspace-Animationen"
+  },
+  {
+   "id": "niri_anim_toggle",
+   "text": "Window & workspace animations"
+  },
+  {
+   "id": "niri_anim_toggle",
+   "text": "desktop niri animations"
+  },
+  {
+   "id": "niri_anim_toggle",
+   "text": "animationen umschalten"
+  },
+  {
+   "id": "niri_anim_toggle",
+   "text": "animationen aus"
+  },
+  {
+   "id": "niri_anim_toggle",
+   "text": "animationen an"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "Deckkraft inaktiver Fenster"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "Inactive window opacity"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "desktop niri blur"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "inactive"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "window"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "opacity"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "deckkraft"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "inaktiver"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "fenster"
+  },
+  {
+   "id": "niri_blur_set_opacity",
+   "text": "inactive-opacity"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "Blur-Durchgänge (Qualität)"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "Blur passes (quality)"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "desktop niri blur"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "passes"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "quality"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur-durchgänge"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "qualität"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur-passes"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "radius"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "offset"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur-radius"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur-offset"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "saturation"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur-farbsättigung"
+  },
+  {
+   "id": "niri_blur_set_param",
+   "text": "blur-saturation"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "Hintergrund-Unschärfe (Glassmorphism Blur)"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "Background blur (Glassmorphism)"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "desktop niri blur"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "background"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "blur"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "glassmorphism"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "hintergrund-unschärfe"
+  },
+  {
+   "id": "niri_blur_toggle",
+   "text": "blur-enable"
+  },
+  {
+   "id": "niri_focus_set_color",
+   "text": "Farbe (Aktives Fenster)"
+  },
+  {
+   "id": "niri_focus_set_color",
+   "text": "Color (Active window)"
+  },
+  {
+   "id": "niri_focus_set_color",
+   "text": "desktop niri focus"
+  },
+  {
+   "id": "niri_focus_set_color",
+   "text": "fokusfarbe"
+  },
+  {
+   "id": "niri_focus_set_color",
+   "text": "rahmenfarbe"
+  },
+  {
+   "id": "niri_focus_set_gradient",
+   "text": "Verlauf Startfarbe"
+  },
+  {
+   "id": "niri_focus_set_gradient",
+   "text": "Gradient start color"
+  },
+  {
+   "id": "niri_focus_set_gradient",
+   "text": "desktop niri focus"
+  },
+  {
+   "id": "niri_focus_set_gradient",
+   "text": "farbverlauf farbe"
+  },
+  {
+   "id": "niri_focus_set_gradient",
+   "text": "gradient farbe"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "Rahmenbreite"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "Ring width"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "desktop niri focus"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "ring"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "width"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "rahmenbreite"
+  },
+  {
+   "id": "niri_focus_set_width",
+   "text": "focus-width"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "Farben mit aktuellem Theme synchronisieren"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "Sync colors with current theme"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "desktop niri focus"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "sync"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "colors"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "current"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "theme"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "farben"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "aktuellem"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "synchronisieren"
+  },
+  {
+   "id": "niri_focus_sync_theme",
+   "text": "focus-sync-theme"
+  },
+  {
+   "id": "niri_focus_toggle_gradient",
+   "text": "Farbverlauf verwenden"
+  },
+  {
+   "id": "niri_focus_toggle_gradient",
+   "text": "Use color gradient"
+  },
+  {
+   "id": "niri_focus_toggle_gradient",
+   "text": "desktop niri focus"
+  },
+  {
+   "id": "niri_focus_toggle_gradient",
+   "text": "farbverlauf aktivieren"
+  },
+  {
+   "id": "niri_focus_toggle_gradient",
+   "text": "fokus gradient"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "Fokussierte Spalte zentrieren"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "Center focused column"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "desktop niri layout"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "center"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "focused"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "column"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "fokussierte"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "spalte"
+  },
+  {
+   "id": "niri_set_center_focus",
+   "text": "zentrieren"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "Standard-Spaltenbreite"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "Default column width"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "desktop niri rules"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "default"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "column"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "width"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "standard-spaltenbreite"
+  },
+  {
+   "id": "niri_set_col_width",
+   "text": "col-width"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "Fenster-Eckenradius"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "Window corner radius"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "desktop niri layout"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "window"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "corner"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "radius"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "fenster-eckenradius"
+  },
+  {
+   "id": "niri_set_corner_radius",
+   "text": "corner-radius"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "Abstände"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "Gaps"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "desktop niri layout"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "abstand"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "gaps"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "luft zwischen fenstern"
+  },
+  {
+   "id": "niri_set_gaps",
+   "text": "fenster abstand"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "Übersichts-Zoom"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "Overview zoom"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "desktop niri rules"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "overview"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "zoom"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "übersichts-zoom"
+  },
+  {
+   "id": "niri_set_overview_zoom",
+   "text": "overview-zoom"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "Weichzeichnung (Softness)"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "Softness"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "desktop niri shadow"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "softness"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "weichzeichnung"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "shadow-softness"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "spread"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "ausbreitung"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "shadow-spread"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "vertical"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "shadow"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "offset"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "vertikaler"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "schatten-versatz"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "shadow-offset-y"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "color"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "opacity"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "schattenfarbe"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "deckkraft"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "shadow-color"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "draw"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "behind"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "translucent"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "windows"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "hinter"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "transparenten"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "fenstern"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "zeichnen"
+  },
+  {
+   "id": "niri_set_shadow",
+   "text": "shadow-behind"
+  },
+  {
+   "id": "niri_toggle_focus_ring",
+   "text": "Fokusrahmen aktiv"
+  },
+  {
+   "id": "niri_toggle_focus_ring",
+   "text": "Focus ring active"
+  },
+  {
+   "id": "niri_toggle_focus_ring",
+   "text": "desktop niri focus"
+  },
+  {
+   "id": "niri_toggle_focus_ring",
+   "text": "fokusrahmen"
+  },
+  {
+   "id": "niri_toggle_focus_ring",
+   "text": "focus ring"
+  },
+  {
+   "id": "niri_toggle_focus_ring",
+   "text": "fensterrahmen"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "Fensterschatten aktiv"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "Window shadows active"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "desktop niri shadow"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "window"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "shadows"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "active"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "fensterschatten"
+  },
+  {
+   "id": "niri_toggle_shadows",
+   "text": "aktiv"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "Tastenkürzel-Overlay beim Start"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "Hotkey overlay on startup"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "desktop niri layout"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "hotkey"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "overlay"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "startup"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "tastenkürzel-overlay"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "beim"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "start"
+  },
+  {
+   "id": "niri_toggle_skip_overlay",
+   "text": "hotkey-overlay"
+  },
+  {
+   "id": "nix_gc",
+   "text": "Alten Paket-Ballast entfernen"
+  },
+  {
+   "id": "nix_gc",
+   "text": "Clean up unused system files"
+  },
+  {
+   "id": "nix_gc",
+   "text": "system updates"
+  },
+  {
+   "id": "nix_gc",
+   "text": "speicher freigeben"
+  },
+  {
+   "id": "nix_gc",
+   "text": "alten müll löschen"
+  },
+  {
+   "id": "nix_gc",
+   "text": "garbage collection"
+  },
+  {
+   "id": "nix_gc",
+   "text": "store aufräumen"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "Notizen-Tresor abgleichen"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "Sync notes vault"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "locale calendar"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "sync"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "notes"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "vault"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "notizen-tresor"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "abgleichen"
+  },
+  {
+   "id": "notes_sync_now",
+   "text": "notes-sync"
+  },
+  {
+   "id": "notify_test",
+   "text": "Test-Benachrichtigung"
+  },
+  {
+   "id": "notify_test",
+   "text": "Test notification"
+  },
+  {
+   "id": "notify_test",
+   "text": "desktop notifications"
+  },
+  {
+   "id": "notify_test",
+   "text": "test benachrichtigung"
+  },
+  {
+   "id": "notify_test",
+   "text": "notification test"
+  },
+  {
+   "id": "notify_test",
+   "text": "benachrichtigung testen"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "Kalender"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "Calendar"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "locale calendar"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "notizen öffnen"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "kalender öffnen"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "balonix space"
+  },
+  {
+   "id": "open_balonix_space",
+   "text": "notizen zeigen"
+  },
+  {
+   "id": "open_config",
+   "text": "Tastenkürzel"
+  },
+  {
+   "id": "open_config",
+   "text": "Keyboard shortcuts"
+  },
+  {
+   "id": "open_config",
+   "text": "misc open"
+  },
+  {
+   "id": "open_config",
+   "text": "konfiguration bearbeiten"
+  },
+  {
+   "id": "open_config",
+   "text": "datei bearbeiten"
+  },
+  {
+   "id": "open_config",
+   "text": "config öffnen"
+  },
+  {
+   "id": "open_config",
+   "text": "einstellungsdatei öffnen"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "Erst-Einrichtung starten"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "Start initial setup"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "misc open"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "start"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "initial"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "setup"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "erst-einrichtung"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "starten"
+  },
+  {
+   "id": "open_onboarding",
+   "text": "open-onboarding"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "Druckwarteschlange"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "Print queue"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "network printers"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "print"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "queue"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "druckwarteschlange"
+  },
+  {
+   "id": "printer_open_cups",
+   "text": "cups-open"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "Datei drucken"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "Print a file"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "network printers"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "datei drucken"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "drucken"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "ausdrucken"
+  },
+  {
+   "id": "printer_print_file",
+   "text": "pdf drucken"
+  },
+  {
+   "id": "printer_print_test",
+   "text": "network printers"
+  },
+  {
+   "id": "printer_print_test",
+   "text": "testseite"
+  },
+  {
+   "id": "printer_print_test",
+   "text": "drucker test"
+  },
+  {
+   "id": "printer_print_test",
+   "text": "testdruck"
+  },
+  {
+   "id": "printer_set_default",
+   "text": "Standarddrucker"
+  },
+  {
+   "id": "printer_set_default",
+   "text": "Default printer"
+  },
+  {
+   "id": "printer_set_default",
+   "text": "network printers"
+  },
+  {
+   "id": "printer_set_default",
+   "text": "standarddrucker"
+  },
+  {
+   "id": "printer_set_default",
+   "text": "drucker wählen"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "Eigene App-ID hinzufügen"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "Add custom App ID"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "privacy blockout"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "add"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "custom"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "app"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "eigene"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "app-id"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "hinzufügen"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "blockout-add"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "select"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "installed"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "application"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "installierte"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "anwendung"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "auswählen"
+  },
+  {
+   "id": "privacy_add_app",
+   "text": "blockout-pick"
+  },
+  {
+   "id": "privacy_clear_clipboard",
+   "text": "Zwischenablage"
+  },
+  {
+   "id": "privacy_clear_clipboard",
+   "text": "Clipboard"
+  },
+  {
+   "id": "privacy_clear_clipboard",
+   "text": "privacy sandbox"
+  },
+  {
+   "id": "privacy_clear_clipboard",
+   "text": "zwischenablage löschen"
+  },
+  {
+   "id": "privacy_clear_clipboard",
+   "text": "clipboard leeren"
+  },
+  {
+   "id": "privacy_clear_clipboard",
+   "text": "zwischenablage leeren"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "Privacy Block-Out App umschalten"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "Toggle Privacy Block-Out app"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "privacy blockout"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "privacy block out"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "bildschirmaufnahme verbergen"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "app schwärzen"
+  },
+  {
+   "id": "privacy_toggle_app",
+   "text": "screen capture privacy"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "Änderungen jetzt bauen"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "Build & activate changes"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "system updates"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "build"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "activate"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "changes"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "änderungen"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "jetzt"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "bauen"
+  },
+  {
+   "id": "rebuild_start",
+   "text": "apply-start"
+  },
+  {
+   "id": "rollback_generation",
+   "text": "Systemgeneration zurückrollen"
+  },
+  {
+   "id": "rollback_generation",
+   "text": "Roll back system generation"
+  },
+  {
+   "id": "rollback_generation",
+   "text": "system generations"
+  },
+  {
+   "id": "rollback_generation",
+   "text": "generation zurück"
+  },
+  {
+   "id": "rollback_generation",
+   "text": "systemgeneration zurückrollen"
+  },
+  {
+   "id": "rollback_generation",
+   "text": "letzte generation"
+  },
+  {
+   "id": "rollback_start",
+   "text": "Vorherigen System-Stand wiederherstellen"
+  },
+  {
+   "id": "rollback_start",
+   "text": "Restore previous system state"
+  },
+  {
+   "id": "rollback_start",
+   "text": "system generations"
+  },
+  {
+   "id": "rollback_start",
+   "text": "restore"
+  },
+  {
+   "id": "rollback_start",
+   "text": "previous"
+  },
+  {
+   "id": "rollback_start",
+   "text": "system"
+  },
+  {
+   "id": "rollback_start",
+   "text": "state"
+  },
+  {
+   "id": "rollback_start",
+   "text": "vorherigen"
+  },
+  {
+   "id": "rollback_start",
+   "text": "system-stand"
+  },
+  {
+   "id": "rollback_start",
+   "text": "wiederherstellen"
+  },
+  {
+   "id": "rollback_start",
+   "text": "apply-rollback"
+  },
+  {
+   "id": "security_secret_scan",
+   "text": "Secret-Scan"
+  },
+  {
+   "id": "security_secret_scan",
+   "text": "Secret scan"
+  },
+  {
+   "id": "security_secret_scan",
+   "text": "privacy secrets"
+  },
+  {
+   "id": "security_secret_scan",
+   "text": "secret scan"
+  },
+  {
+   "id": "security_secret_scan",
+   "text": "nach passwörtern suchen"
+  },
+  {
+   "id": "security_secret_scan",
+   "text": "leak prüfen"
+  },
+  {
+   "id": "session_restore_toggle",
+   "text": "Sitzung wiederherstellen"
+  },
+  {
+   "id": "session_restore_toggle",
+   "text": "Restore session"
+  },
+  {
+   "id": "session_restore_toggle",
+   "text": "system session"
+  },
+  {
+   "id": "session_restore_toggle",
+   "text": "sitzung wiederherstellen"
+  },
+  {
+   "id": "session_restore_toggle",
+   "text": "session restore"
+  },
+  {
+   "id": "session_restore_toggle",
+   "text": "fenster wiederherstellen"
+  },
+  {
+   "id": "shell_reload",
+   "text": "Desktop-Shell"
+  },
+  {
+   "id": "shell_reload",
+   "text": "Desktop shell"
+  },
+  {
+   "id": "shell_reload",
+   "text": "misc shell"
+  },
+  {
+   "id": "shell_reload",
+   "text": "shell neu laden"
+  },
+  {
+   "id": "shell_reload",
+   "text": "leiste neu laden"
+  },
+  {
+   "id": "shell_reload",
+   "text": "shell neustart"
+  },
+  {
+   "id": "shell_reload",
+   "text": "panel neu starten"
+  },
+  {
+   "id": "shell_reload",
+   "text": "shell neu starten"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "SSH-Schlüssel kopieren"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "Copy SSH public key"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "network remote"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "ssh key kopieren"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "ssh schlüssel kopieren"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "public key kopieren"
+  },
+  {
+   "id": "ssh_copy_key",
+   "text": "copy ssh key"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "SSH-Schlüssel"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "SSH key"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "network remote"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "ssh schlüssel"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "ssh key"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "schlüssel erzeugen"
+  },
+  {
+   "id": "ssh_generate_key",
+   "text": "remote zugang"
+  },
+  {
+   "id": "system_update_os",
+   "text": "BalonixOS aktualisieren"
+  },
+  {
+   "id": "system_update_os",
+   "text": "Update BalonixOS"
+  },
+  {
+   "id": "system_update_os",
+   "text": "system updates"
+  },
+  {
+   "id": "system_update_os",
+   "text": "balonix aktualisieren"
+  },
+  {
+   "id": "system_update_os",
+   "text": "system aktualisieren"
+  },
+  {
+   "id": "system_update_os",
+   "text": "os update"
+  },
+  {
+   "id": "system_update_os",
+   "text": "balonixos update"
+  },
+  {
+   "id": "system_update_os",
+   "text": "system update"
+  },
+  {
+   "id": "test_session_restore",
+   "text": "Sitzungswiederherstellung"
+  },
+  {
+   "id": "test_session_restore",
+   "text": "Session restore"
+  },
+  {
+   "id": "test_session_restore",
+   "text": "misc test"
+  },
+  {
+   "id": "test_session_restore",
+   "text": "sitzung vorschau"
+  },
+  {
+   "id": "test_session_restore",
+   "text": "sitzung wiederherstellen test"
+  },
+  {
+   "id": "test_session_restore",
+   "text": "fenster wiederherstellen vorschau"
+  },
+  {
+   "id": "theme_random",
+   "text": "Neue Palette"
+  },
+  {
+   "id": "theme_random",
+   "text": "New palette"
+  },
+  {
+   "id": "theme_random",
+   "text": "appearance theme"
+  },
+  {
+   "id": "theme_random",
+   "text": "new"
+  },
+  {
+   "id": "theme_random",
+   "text": "palette"
+  },
+  {
+   "id": "theme_random",
+   "text": "neue"
+  },
+  {
+   "id": "theme_random",
+   "text": "random"
+  },
+  {
+   "id": "theme_set_cursor_size",
+   "text": "Zeigergröße"
+  },
+  {
+   "id": "theme_set_cursor_size",
+   "text": "Cursor size"
+  },
+  {
+   "id": "theme_set_cursor_size",
+   "text": "appearance cursor"
+  },
+  {
+   "id": "theme_set_cursor_size",
+   "text": "mauszeiger"
+  },
+  {
+   "id": "theme_set_cursor_size",
+   "text": "cursor"
+  },
+  {
+   "id": "theme_set_cursor_size",
+   "text": "zeiger größe"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "Zeigerthema"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "Pointer theme"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "appearance cursor"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "pointer"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "theme"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "zeigerthema"
+  },
+  {
+   "id": "theme_set_cursor_theme",
+   "text": "cursor-theme"
+  },
+  {
+   "id": "theme_set_font",
+   "text": "Schrift der Oberfläche"
+  },
+  {
+   "id": "theme_set_font",
+   "text": "Interface font"
+  },
+  {
+   "id": "theme_set_font",
+   "text": "appearance typography"
+  },
+  {
+   "id": "theme_set_font",
+   "text": "schrift"
+  },
+  {
+   "id": "theme_set_font",
+   "text": "font"
+  },
+  {
+   "id": "theme_set_font",
+   "text": "typografie"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "Schriftgröße"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "Font size"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "appearance typography"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "font"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "size"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "schriftgröße"
+  },
+  {
+   "id": "theme_set_font_size",
+   "text": "font-size"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "Farbschema"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "Color scheme"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "appearance theme"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "dunkel"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "hell"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "dark"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "light"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "theme"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "design"
+  },
+  {
+   "id": "theme_set_scheme",
+   "text": "farbschema"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "Farbmodus"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "Color mode"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "appearance theme"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "color"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "mode"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "farbmodus"
+  },
+  {
+   "id": "theme_toggle",
+   "text": "dark-mode"
+  },
+  {
+   "id": "theme_waypaper",
+   "text": "Hintergrundbild"
+  },
+  {
+   "id": "theme_waypaper",
+   "text": "Wallpaper"
+  },
+  {
+   "id": "theme_waypaper",
+   "text": "appearance theme"
+  },
+  {
+   "id": "theme_waypaper",
+   "text": "wallpaper"
+  },
+  {
+   "id": "theme_waypaper",
+   "text": "hintergrundbild"
+  },
+  {
+   "id": "theme_waypaper",
+   "text": "waypaper"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "VPN"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "VPN"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "network vpn"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "vpn"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "nordvpn"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "tunnel"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "vpn an"
+  },
+  {
+   "id": "vpn_toggle",
+   "text": "vpn aus"
+  }
+ ]
+}

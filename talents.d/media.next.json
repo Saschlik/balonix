@@ -1,0 +1,32 @@
+{
+  "id": "media.next",
+  "title_de": "Nächsten Titel abspielen",
+  "titles": {
+    "en": "Play the next track"
+  },
+  "anchor": "Nächsten Song oder nächsten Titel in der Wiedergabe überspringen",
+  "zone": "green",
+  "program": "playerctl",
+  "args": [
+    "next"
+  ],
+  "patterns": [
+    {
+      "before": "nächster song",
+      "lang": "de"
+    },
+    {
+      "before": "nächsten titel",
+      "lang": "de"
+    },
+    {
+      "before": "next song",
+      "lang": "en"
+    },
+    {
+      "before": "skip track",
+      "lang": "en"
+    }
+  ],
+  "timeout_ms": 2000
+}

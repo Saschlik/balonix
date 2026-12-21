@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""
+Balonix Space Launcher — Bridge for Calendar (AGS4/Astal) & Markdown Notes Vault
+Usage:
+    balonix-space [split|calendar|notes]
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ENGINE_ROOT = REPO_ROOT / "system" / "llm-agent"
+ASTAL_IPC = REPO_ROOT / "configs" / "astal" / "astal-ipc.sh"
+NOTES_DIR = Path.home() / "Notizen"
+
+
+def ensure_vault_synced() -> None:
+    if str(ENGINE_ROOT) not in sys.path:
+        sys.path.insert(0, str(ENGINE_ROOT))
+    try:
+        from balo_engine.domains.calendar_notes import CalendarNotesDomain
+        CalendarNotesDomain.sync_notes_vault()
+    except Exception as exc:
+        print(f"[Balonix Space] Vault sync warning: {exc}", file=sys.stderr)
+
+
+def open_calendar_popup() -> bool:
+    if ASTAL_IPC.is_file():
+        res = subprocess.run(
+            ["bash", str(ASTAL_IPC), "toggle-clock"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return res.returncode == 0
+    return False
+
+
+def open_notes_vault() -> None:
+    NOTES_DIR.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen(
+        ["xdg-open", str(NOTES_DIR)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def main() -> int:
+    mode = "split"
+    if len(sys.argv) > 1 and sys.argv[1] in ("split", "calendar", "notes"):
+        mode = sys.argv[1]
+
+    config_dir = Path.home() / ".config" / "balonix"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    tab_file = config_dir / "space_tab.txt"
+    try:
+        tab_file.write_text(mode, encoding="utf-8")
+    except OSError:
+        pass
+
+    ensure_vault_synced()
+
+    if mode == "calendar":
+        if not open_calendar_popup():
+            open_notes_vault()
+    elif mode == "notes":
+        open_notes_vault()
+    else:
+        open_calendar_popup()
+        open_notes_vault()
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

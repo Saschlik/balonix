@@ -1,0 +1,40 @@
+{
+  "id": "media.stop",
+  "title_de": "Wiedergabe stoppen",
+  "titles": {
+    "en": "Stop playback"
+  },
+  "anchor": "Aktuelle Wiedergabe stoppen, Musik ganz anhalten",
+  "zone": "green",
+  "program": "playerctl",
+  "args": [
+    "stop"
+  ],
+  "patterns": [
+    {
+      "before": "musik stoppen",
+      "lang": "de"
+    },
+    {
+      "before": "stoppe musik",
+      "lang": "de"
+    },
+    {
+      "before": "stop music",
+      "lang": "en"
+    },
+    {
+      "before": "останови музыку",
+      "lang": "ru"
+    },
+    {
+      "before": "arrête la musique",
+      "lang": "fr"
+    },
+    {
+      "before": "detén la música",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 2000
+}

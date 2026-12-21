@@ -1,0 +1,102 @@
+// ============================================
+// WINDOW RULES
+// ============================================
+// Find more information on the wiki:
+// https://yalter.github.io/niri/Configuration:-Window-Rules
+
+// Designer Clipboard & Farblabor
+window-rule {
+    match app-id="^org\\.balonix\\.Clipboard$"
+    open-floating true
+}
+
+// Balonix Uhr (Weltuhr, Timer, Fokus, Wecker & Stoppuhr)
+window-rule {
+    match app-id="^org\\.balonix\\.Clock$"
+    open-floating true
+    default-column-width { fixed 780; }
+    default-window-height { fixed 650; }
+}
+
+// BalonixOS Onboarding (Geführte Erst-Einrichtung)
+window-rule {
+    match app-id="^org\\.balonix\\.Onboarding$"
+    open-floating true
+    default-column-width { fixed 860; }
+    default-window-height { fixed 640; }
+}
+
+// Open the Firefox picture-in-picture player as floating by default.
+window-rule {
+    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// Example: block out two password managers from screen capture.
+/-window-rule {
+    match app-id=r#"^org\.keepassxc\.KeePassXC$"#
+    match app-id=r#"^org\.gnome\.World\.Secrets$"#
+    block-out-from "screen-capture"
+}
+
+// Example: enable rounded corners for all windows.
+// G11 (niri-grid-whitepaper §3): r_f ≤ r_min = 18 px — das kleinste Element
+// (36-px-Button/Pill) setzt das Maß. Größere Fläche ≠ größerer Radius.
+window-rule {
+    geometry-corner-radius 18
+    clip-to-geometry true
+}
+
+
+// Nur aktive Anwendungsfenster im Vordergrund haben einen Schatten.
+// Verliert ein Fenster den Fokus (z. B. wenn man in die Omni-Pill schreibt),
+// tritt es ohne Schatten in den Hintergrund.
+window-rule {
+    match is-active=false
+    shadow {
+        off
+    }
+}
+
+// Standardmäßig keine Compositor-Schatten auf Astal-Layer-Surfaces,
+// damit die eingeklappten Pills im Ruhezustand schattenfrei bleiben.
+layer-rule {
+    match namespace="^astal-.*$"
+    shadow { off; }
+}
+
+// Aktive Vordergrund-Popups (Schatten-Begleiter für expandierte Pills und Audio-Mixer)
+// bekommen den weichen Niri-Compositor-Schatten passend zu aktiven Apps.
+layer-rule {
+    match namespace="^astal-(shadow-pill|audio-mixer).*$"
+    geometry-corner-radius 18
+    shadow {
+        on
+        draw-behind-window false
+        softness 20
+        spread 4
+        offset x=0 y=4
+        color "#00000060"
+    }
+}
+
+layer-rule {
+    match namespace="^awww*"
+    place-within-backdrop true
+}
+
+// BEGIN BALONIX PRIVACY BLOCKOUT
+// Deklarativer Compositor-Schutz (GPU-Schwärzung für Screenshots & KI)
+window-rule {
+    match app-id="org.gnome.Loupe"
+    block-out-from "screen-capture"
+}
+window-rule {
+    match app-id="antigravity"
+    block-out-from "screen-capture"
+}
+window-rule {
+    match app-id="com.mitchellh.ghostty"
+    block-out-from "screen-capture"
+}
+// END BALONIX PRIVACY BLOCKOUT

@@ -1,0 +1,35 @@
+{
+  "id": "system.disk_free",
+  "title_de": "Freien Speicherplatz anzeigen",
+  "titles": {
+    "en": "Show free disk space"
+  },
+  "anchor": "Freien und belegten Speicherplatz der Hauptfestplatte anzeigen",
+  "zone": "green",
+  "read_only": true,
+  "allow_question": true,
+  "program": "df",
+  "args": [
+    "-h",
+    "/"
+  ],
+  "patterns": [
+    {
+      "before": "wie viel speicher",
+      "lang": "de"
+    },
+    {
+      "before": "speicherplatz",
+      "lang": "de"
+    },
+    {
+      "before": "disk space",
+      "lang": "en"
+    },
+    {
+      "before": "free space",
+      "lang": "en"
+    }
+  ],
+  "timeout_ms": 2000
+}

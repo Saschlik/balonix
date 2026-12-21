@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=BalonixOS Settings
+Name[de]=BalonixOS Einstellungen
+Comment=System, appearance, audio, network and Balo AI
+Comment[de]=System, Erscheinungsbild, Klang, Netzwerk und Balo KI
+Exec=balonix-settings2
+Icon=preferences-system
+Terminal=false
+Type=Application
+Categories=Settings;System;GTK;
+Keywords=settings;einstellungen;system;balonix;
+StartupNotify=true
+StartupWMClass=org.balonix.Settings2

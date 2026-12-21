@@ -1,0 +1,48 @@
+{
+  "id": "media.play_pause",
+  "title_de": "Musik pausieren oder weiter spielen",
+  "titles": {
+    "en": "Pause or resume music"
+  },
+  "anchor": "Aktuelle Musik pausieren oder fortsetzen, Play/Pause für den laufenden Player",
+  "zone": "green",
+  "program": "playerctl",
+  "args": [
+    "play-pause"
+  ],
+  "patterns": [
+    {
+      "before": "musik pausieren",
+      "lang": "de"
+    },
+    {
+      "before": "musik weiter",
+      "lang": "de"
+    },
+    {
+      "before": "pause the music",
+      "lang": "en"
+    },
+    {
+      "before": "resume music",
+      "lang": "en"
+    },
+    {
+      "before": "play pause",
+      "lang": "en"
+    },
+    {
+      "before": "пауза",
+      "lang": "ru"
+    },
+    {
+      "before": "продолжи музыку",
+      "lang": "ru"
+    },
+    {
+      "before": "mets la musique en pause",
+      "lang": "fr"
+    }
+  ],
+  "timeout_ms": 2000
+}

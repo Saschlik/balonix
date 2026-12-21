@@ -1,0 +1,15 @@
+// BalonixOS — External User Niri Overrides (Level 3)
+//
+// Alles, was du hier einträgst, gehört ausschließlich dir (~/balonix-personal/settings/overrides/niri.kdl)
+// und wird von BalonixOS-Updates NIEMALS überschrieben.
+// Diese Datei wird zuletzt in Niri geladen und gewinnt gegen gleichnamige Standard-Werte.
+//
+// Beispiele:
+// layout {
+//     gaps 16
+// }
+//
+// window-rule {
+//     match app-id="^firefox$"
+//     open-maximized true
+// }

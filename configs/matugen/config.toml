@@ -1,0 +1,158 @@
+[config]
+# ...
+
+# -----------------------------------------------------------------------------
+# GTK & Qt
+# -----------------------------------------------------------------------------
+
+[templates.gtk3]
+input_path  = '~/.config/matugen/templates/gtk-colors.css'
+output_path = '~/.config/matugen/generated/gtk-3.css'
+
+[templates.gtk4]
+input_path  = '~/.config/matugen/templates/gtk-colors.css'
+output_path = '~/.config/matugen/generated/gtk-4.css'
+post_hook   = '''bash -c '
+mkdir -p $HOME/.config/gtk-3.0 $HOME/.config/gtk-4.0;
+ln -nfs $HOME/.config/matugen/generated/gtk-3.css $HOME/.config/gtk-3.0/gtk.css;
+ln -nfs $HOME/.config/matugen/generated/gtk-4.css $HOME/.config/gtk-4.0/gtk.css;
+pkill -HUP polkit 2>/dev/null || true
+'
+'''
+
+[templates.qt5ct]
+input_path  = '~/.config/matugen/templates/qtct-colors.conf'
+output_path = '~/.config/matugen/generated/qt5ct-colors.conf'
+
+[templates.qt6ct]
+input_path  = '~/.config/matugen/templates/qtct-colors.conf'
+output_path = '~/.config/matugen/generated/qt6ct-colors.conf'
+
+[templates.kdeglobals]
+input_path  = '~/.config/matugen/templates/Matugen.colors'
+output_path = '~/.config/kdeglobals'
+
+# -----------------------------------------------------------------------------
+# System Components (Wayland, Bars, Notifications)
+# -----------------------------------------------------------------------------
+
+
+[templates.astal]
+input_path  = '~/.config/matugen/templates/astal.template'
+output_path = '~/.config/matugen/generated/astal-colors.json'
+post_hook   = '/run/current-system/sw/bin/astal -i balonix-shell theme-reload || true'
+
+# -----------------------------------------------------------------------------
+# Applications (Terminals, Editors, Browsers)
+# -----------------------------------------------------------------------------
+
+[templates.vscode]
+input_path  = '~/.config/matugen/templates/vscode-colors.json'
+output_path = '~/.config/matugen/generated/vscode-colors.json'
+
+[templates.ghostty]
+input_path  = '~/.config/matugen/templates/ghostty'
+output_path = '~/.config/matugen/generated/ghostty-colors'
+post_hook   = 'pkill -SIGUSR2 -x .ghostty-wrapped 2>/dev/null || pkill -SIGUSR2 -x ghostty 2>/dev/null || true'
+
+[templates.starship]
+input_path  = '~/.config/matugen/templates/starship.toml'
+output_path = '~/.config/matugen/generated/starship.toml'
+
+[templates.fish]
+input_path  = '~/.config/matugen/templates/fish-colors.fish'
+output_path = '~/.config/matugen/generated/fish-colors.fish'
+
+[templates.shell]
+input_path  = '~/.config/matugen/templates/shell-colors.sh'
+output_path = '~/.config/matugen/generated/shell-colors.sh'
+
+
+[templates.alacritty]
+input_path  = '~/.config/matugen/templates/alacritty.toml'
+output_path = '~/.config/matugen/generated/alacritty-colors.toml'
+post_hook   = 'mkdir -p $HOME/.config/alacritty && ln -nfs $HOME/.config/matugen/generated/alacritty-colors.toml $HOME/.config/alacritty/alacritty-colors.toml'
+
+[templates.neovim]
+input_path  = '~/.config/matugen/templates/neovim/template.lua'
+output_path = '~/.config/matugen/generated/neovim-colors.lua'
+post_hook   = 'pkill -SIGUSR1 nvim || true'
+
+[templates.yazi]
+input_path  = '~/.config/matugen/templates/yazi-theme.toml'
+output_path = '~/.config/matugen/generated/yazi-theme.toml'
+post_hook   = 'mkdir -p $HOME/.config/yazi && { [ -L "$HOME/.config/yazi/theme.toml" ] || ln -nfs $HOME/.config/matugen/generated/yazi-theme.toml $HOME/.config/yazi/theme.toml; }'
+
+[templates.zathura]
+input_path  = '~/.config/matugen/templates/zathura-colors'
+output_path = '~/.config/matugen/generated/zathura-colors'
+post_hook   = 'mkdir -p $HOME/.config/zathura && ln -nfs $HOME/.config/matugen/generated/zathura-colors $HOME/.config/zathura/zathurarc'
+
+[templates.pywalfox]
+input_path  = '~/.config/matugen/templates/pywalfox-colors.json'
+output_path = '~/.config/matugen/generated/pywalfox-colors.json'
+post_hook   = '''bash -c '
+if command -v pywalfox &> /dev/null; then
+    mkdir -p $HOME/.cache/wal;
+    ln -nfs $HOME/.config/matugen/generated/pywalfox-colors.json $HOME/.cache/wal/colors.json;
+    pywalfox update || true;
+fi
+'
+'''
+
+[templates.Obsidian]
+input_path  = '~/.config/matugen/templates/obsidian-theme.css'
+output_path = '~/.config/matugen/generated/obsidian-theme.css'
+
+# -----------------------------------------------------------------------------
+# Media & System Monitor
+# -----------------------------------------------------------------------------
+
+[templates.spicetify]
+input_path  = '~/.config/matugen/templates/spotify-colors.ini'
+output_path = '~/.config/matugen/generated/spotify-colors.ini'
+post_hook   = '''bash -c '
+ if command -v spicetify &> /dev/null && [ -d "$HOME/.config/spicetify/Themes/Comfy" ]; then
+    ln -nfs $HOME/.config/matugen/generated/spotify-colors.ini $HOME/.config/spicetify/Themes/Comfy/color.ini;
+    spicetify apply -n;
+fi
+'
+'''
+
+[templates.steam]
+input_path  = '~/.config/matugen/templates/steam.json'
+output_path = '~/.config/matugen/generated/steam.json'
+post_hook   = '''bash -c '
+if [[ -d "$HOME/homebrew/themes/Color Master" ]]; then
+    ln -nfs $HOME/.config/matugen/generated/steam.json $HOME/homebrew/themes/Color\ Master/config_USER.json;
+fi
+'
+'''
+[templates.btop]
+input_path  = '~/.config/matugen/templates/btop.theme'
+output_path = '~/.config/matugen/generated/btop-colors.theme'
+post_hook   = '''
+mkdir -p $HOME/.config/btop/themes
+[ -L "$HOME/.config/btop/themes/matugen.theme" ] || ln -nfs $HOME/.config/matugen/generated/btop-colors.theme $HOME/.config/btop/themes/matugen.theme
+'''
+
+[templates.vesktop]
+input_path = '~/.config/matugen/templates/midnight-discord.css'
+output_path = '~/.config/vesktop/themes/midnight-discord.css'
+
+[templates.zen]
+input_path  = '~/.config/matugen/templates/zen-colors.css'
+output_path = '~/.config/matugen/generated/zen-colors.css'
+post_hook   = '''bash -c '
+for d in $HOME/.config/zen/*Default*/; do
+    if [ -d "$d" ]; then
+        mkdir -p "$d/chrome"
+        ln -nfs $HOME/.config/matugen/generated/zen-colors.css "$d/chrome/zen-colors.css"
+    fi
+done
+'
+'''
+
+[templates.balonix_logo]
+input_path  = '~/.config/matugen/templates/balonix-logo.svg'
+output_path = '~/.config/matugen/generated/balonix-logo.svg'

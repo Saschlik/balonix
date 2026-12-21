@@ -1,0 +1,50 @@
+{
+  "id": "net.wifi_off",
+  "title_de": "WLAN ausschalten",
+  "titles": {
+    "en": "Turn Wi-Fi off"
+  },
+  "anchor": "WLAN oder Funkverbindung des Rechners ausschalten deaktivieren",
+  "zone": "yellow",
+  "program": "nmcli",
+  "args": [
+    "radio",
+    "wifi",
+    "off"
+  ],
+  "patterns": [
+    {
+      "before": "wlan aus",
+      "lang": "de"
+    },
+    {
+      "before": "wlan ausschalten",
+      "lang": "de"
+    },
+    {
+      "before": "wifi off",
+      "lang": "en"
+    },
+    {
+      "before": "turn off wifi",
+      "lang": "en"
+    },
+    {
+      "before": "выключи wifi",
+      "lang": "ru"
+    },
+    {
+      "before": "отключи вай-фай",
+      "lang": "ru"
+    },
+    {
+      "before": "coupe le wifi",
+      "lang": "fr"
+    },
+    {
+      "before": "apaga el wifi",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 4000
+}

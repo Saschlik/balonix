@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# 🛡️ BalonixOS — Graphical UAC Sudo Wrapper (Windows/macOS Style)
+# ==============================================================================
+# Executes privileged commands via sudo, presenting the user with an explicit
+# Libadwaita UAC Dialog containing the action, reason, and command details.
+# Only the authenticated user 'balo' can authorize root execution.
+# ==============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+UAC_DIALOG="$SCRIPT_DIR/balonix_uac_dialog.py"
+
+ACTION_NAME="System-Berechtigung"
+REASON_TEXT="Eine administrative Aktion erfordert Administrator-Rechte."
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --action)
+            ACTION_NAME="$2"
+            shift 2
+            ;;
+        --reason)
+            REASON_TEXT="$2"
+            shift 2
+            ;;
+        --)
+            shift
+            break
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+if [[ $# -eq 0 ]]; then
+    echo "Verwendung: balonix-sudo [--action TITEL] [--reason BEGRÜNDUNG] BEFEHL [ARGUMENTE...]" >&2
+    exit 1
+fi
+
+CMD_STRING="$*"
+
+export SUDO_ASKPASS="$UAC_DIALOG"
+export BALONIX_UAC_ACTION="$ACTION_NAME"
+export BALONIX_UAC_REASON="$REASON_TEXT"
+export BALONIX_UAC_COMMAND="$CMD_STRING"
+
+# Execute sudo with graphical askpass
+exec sudo -A "$@"

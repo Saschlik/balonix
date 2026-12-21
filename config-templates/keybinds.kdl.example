@@ -1,0 +1,190 @@
+// ============================================
+// KEY BINDINGS
+// ============================================
+// Keys consist of modifiers separated by + signs, followed by an XKB key name.
+// To find an XKB name for a particular key, you may use a program like wev.
+//
+// "Mod" is a special modifier equal to Super when running on a TTY, and to Alt
+// when running as a winit window.
+
+binds {
+// ============================================
+    // Help & Overlays
+    // ============================================
+    Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Equal repeat=false { toggle-overview; }
+
+    // ============================================
+    // Core Applications
+    // ============================================
+    Mod+Return { spawn "ghostty"; }
+    Mod+E { spawn "ghostty" "-e" "yazi"; }
+    Mod+W { spawn "zen"; }
+    Ctrl+Shift+Escape { spawn "missioncenter"; } // System Monitor
+
+    // Launchers & Menus (AGS4 / Astal Pill & Radial Menu)
+    Alt+Space { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh toggle-apps"; } // App Drawer (Programme & Apps - AGS4)
+    Mod+S { spawn-sh "$HOME/balonixOS/scripts/desktop_apps/web_search.sh"; }
+    Mod+Space { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh toggle-omni"; } // Balo AI Companion (AGS4)
+    Mod+Escape { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh toggle-radial"; } // Radial Carousel Menu (AGS4)
+
+    // ============================================
+    // Window Management
+    // ============================================
+
+    // --- Focus ---
+    Mod+Left { focus-column-left; }
+    Mod+Down { focus-window-down; }
+    Mod+Up { focus-window-up; }
+    Mod+Right { focus-column-right; }
+    Mod+Home { focus-column-first; }
+    Mod+End { focus-column-last; }
+    
+    // --- Window Actions ---
+    Mod+Q { close-window; }
+    Mod+V { toggle-window-floating; }
+    Mod+Shift+V { switch-focus-between-floating-and-tiling; }
+    Mod+F repeat=false { maximize-column; }
+    Mod+Ctrl+F { fullscreen-window; }
+    Mod+R { switch-preset-column-width; }
+    Mod+Shift+R { switch-preset-window-height; }
+    Mod+Ctrl+R { reset-window-height; }
+    Mod+Ctrl+C { center-visible-columns; }
+    
+    // --- Move Windows ---
+    Mod+Ctrl+Left { move-column-left; }
+    Mod+Ctrl+Down { move-window-down; }
+    Mod+Ctrl+Up { move-window-up; }
+    Mod+Ctrl+Right { move-column-right; }
+    Mod+Ctrl+H { move-column-left; }
+    Mod+Ctrl+J { move-window-down; }
+    Mod+Ctrl+K { move-window-up; }
+    Mod+Ctrl+L { move-column-right; }
+    Mod+Ctrl+Home { move-column-to-first; }
+    Mod+Ctrl+End { move-column-to-last; }
+
+    // --- Column Actions ---
+    Mod+BracketLeft { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+    Mod+Comma { consume-window-into-column; }
+    Mod+Period { expel-window-from-column; }
+
+    // --- Resizing ---
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal { set-window-height "+10%"; }
+
+    // ============================================
+    // Workspace Management
+    // ============================================
+    Mod+Page_Down { focus-workspace-down; }
+    Mod+Page_Up { focus-workspace-up; }
+    Mod+j { focus-workspace-down; }
+    Mod+U { focus-workspace-up; }
+
+    Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+Ctrl+Page_Up { move-column-to-workspace-up; }
+    Mod+Ctrl+U { move-column-to-workspace-down; }
+    Mod+Ctrl+I { move-column-to-workspace-up; }
+
+    // --- Mouse Wheel Nav ---
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+    Mod+Ctrl+WheelScrollUp cooldown-ms=150 { move-column-to-workspace-up; }
+
+    Mod+WheelScrollRight { focus-column-right; }
+    Mod+WheelScrollLeft { focus-column-left; }
+    Mod+Ctrl+WheelScrollRight { move-column-right; }
+    Mod+Ctrl+WheelScrollLeft { move-column-left; }
+
+    Mod+Shift+WheelScrollDown { focus-column-right; }
+    Mod+Shift+WheelScrollUp { focus-column-left; }
+    Mod+Ctrl+Shift+WheelScrollDown { move-column-right; }
+    Mod+Ctrl+Shift+WheelScrollUp { move-column-left; }
+
+    // ============================================
+    // Monitor Management
+    // ============================================
+    Mod+Shift+Left { focus-monitor-left; }
+    Mod+Shift+Down { focus-monitor-down; }
+    Mod+Shift+Up { focus-monitor-up; }
+    Mod+Shift+Right { focus-monitor-right; }
+    Mod+Shift+H { focus-monitor-left; }
+    Mod+Shift+J { focus-monitor-down; }
+    Mod+Shift+K { focus-monitor-up; }
+    Mod+Shift+L { focus-monitor-right; }
+
+    Mod+Shift+Ctrl+Left { move-column-to-monitor-left; }
+    Mod+Shift+Ctrl+Down { move-column-to-monitor-down; }
+    Mod+Shift+Ctrl+Up { move-column-to-monitor-up; }
+    Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
+    Mod+Shift+Ctrl+H { move-column-to-monitor-left; }
+    Mod+Shift+Ctrl+J { move-column-to-monitor-down; }
+    Mod+Shift+Ctrl+K { move-column-to-monitor-up; }
+    Mod+Shift+Ctrl+L { move-column-to-monitor-right; }
+
+    // ============================================
+    // System Controls
+    // ============================================
+    Super+L hotkey-overlay-title="Lock the Screen" { spawn-sh "loginctl lock-session"; }
+    
+    Mod+Shift+P { power-off-monitors; }
+    
+    Mod+Ctrl+Shift+R { spawn "niri" "msg" "action" "load-config-file"; }
+    Mod+Shift+E { quit; }
+    Ctrl+Alt+Delete { quit; }
+    
+    // Orca Screen Reader
+    Super+Alt+S allow-when-locked=true hotkey-overlay-title=null { spawn-sh "pkill orca || exec orca"; }
+
+    // ============================================
+    // Utilities
+    // ============================================
+    
+    // --- Screenshots & OCR ---
+    Print { screenshot; }
+    Ctrl+Shift+1 { screenshot; }
+    Ctrl+Shift+2 { screenshot-screen; }
+    Ctrl+Shift+3 { screenshot-window; }
+    
+    Mod+T { spawn-sh "pgrep tesseract || (slurp | grim -g - - | tesseract stdin stdout -l eng | wl-copy)"; }
+    Mod+Shift+T { spawn-sh "grim - | tesseract stdin stdout -l eng | wl-copy"; }
+
+    // --- Clipboard & Color Picker ---
+    Mod+B { spawn-sh "pkill hyprpicker || hyprpicker -a"; }
+
+    // --- AGS4 Desktop Shell Controls ---
+    Mod+N { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh toggle-clock"; } // Quick Settings / Clock Pill (AGS4)
+    Mod+F5 { spawn-sh "~/balonixOS/scripts/desktop_apps/reload_shell.sh"; } // Reload AGS4 Shell
+
+    // --- Balo Voice (Lokales STT-Diktat & Piper-TTS Vorlesen) ---
+    Mod+Shift+V hotkey-overlay-title="Diktat starten / stoppen" { spawn-sh "balonix-voice dictate"; }
+    Mod+Shift+A hotkey-overlay-title="Markierten Text vorlesen" { spawn-sh "balonix-voice speak --selection"; }
+    Mod+Shift+X hotkey-overlay-title="Sprachausgabe stoppen" { spawn-sh "balonix-voice stop"; }
+
+    // ============================================
+    // Hardware & Media
+    // ============================================
+    
+    // --- Audio Control ---
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh audio raise"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh audio lower"; }
+    XF86AudioMute allow-when-locked=true { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh audio toggleMute"; }
+    
+    // --- Audio Switchers ---
+    Mod+Alt+M { spawn-sh "$HOME/balonixOS/scripts/audio/mono_audio_pipewire.sh"; }
+    Mod+Alt+O { spawn-sh "$HOME/balonixOS/scripts/audio/audio_switch.sh"; }
+    Mod+Alt+I { spawn-sh "$HOME/balonixOS/scripts/audio/mic_switch.sh"; }
+
+    // --- Player Control ---
+    XF86AudioPlay allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioStop allow-when-locked=true { spawn-sh "playerctl stop"; }
+    XF86AudioPrev allow-when-locked=true { spawn-sh "playerctl previous"; }
+    XF86AudioNext allow-when-locked=true { spawn-sh "playerctl next"; }
+
+    // --- Brightness ---
+    XF86MonBrightnessUp allow-when-locked=true { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh brightness raise"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "~/balonixOS/configs/astal/astal-ipc.sh brightness lower"; }
+    Mod+Apostrophe { spawn-sh "$HOME/balonixOS/scripts/theme_matugen/random_theme.sh"; }
+    Mod+Shift+D { spawn-sh "uwsm-app -- $HOME/balonixOS/scripts/theme_matugen/theme_ctl.sh toggle"; }
+}

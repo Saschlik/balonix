@@ -1,0 +1,3 @@
+# mpv/uosc prebuilt binaries
+# These are ziggy binaries from uosc upstream. See docs/adr/0003-mpv-uosc-binaries.md
+configs/mpv/scripts/uosc/bin/* binary

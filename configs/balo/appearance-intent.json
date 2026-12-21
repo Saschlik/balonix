@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "note": "Sprache ist Daten, nie Code. Pro Sprache: Themenwörter (worüber geredet wird), Absichts-Wörter (behalten/mögen/nicht mögen/ändern) und Negation. Neue Sprache = neuer Block, kein Rust.",
+  "languages": {
+    "de": {
+      "topics": ["hintergrund", "theme", "wallpaper", "farbschema", "matugen", "erscheinungsbild", "dunkelmodus", "hellmodus"],
+      "keep": ["behalt", "lass", "bleib", "unveränd", "unveraend"],
+      "like": ["mag", "gefällt", "gefaellt", "lieb", "schön", "schoen", "gut", "passt", "perfekt", "toll", "super"],
+      "dislike": ["hasse", "hässlich", "haesslich", "doof", "mist", "schlecht", "langweilig", "nervt"],
+      "change": ["änder", "aender", "wechsel", "neu", "zufällig", "zufaellig", "random", "dreh", "setz", "stell", "mach", "anwend", "generier", "probier", "nimm", "umschalt", "aktualisier"],
+      "negation": ["nicht"]
+    },
+    "en": {
+      "topics": ["background", "theme", "wallpaper", "color scheme", "colours", "appearance", "dark mode", "light mode"],
+      "keep": ["keep", "leave", "stay", "unchanged"],
+      "like": ["love", "like", "nice", "beautiful", "good", "perfect", "great"],
+      "dislike": ["hate", "ugly", "bad", "boring", "annoying"],
+      "change": ["change", "switch", "new", "random", "set", "make", "apply", "generate", "try", "toggle", "update"],
+      "negation": ["not", "don't", "dont"]
+    },
+    "ru": {
+      "topics": ["обои", "тема", "фон", "цвет", "оформлен"],
+      "keep": ["остав", "не менят", "пусть"],
+      "like": ["нравится", "люблю", "красив", "хорош", "отличн"],
+      "dislike": ["ненавиж", "уродлив", "плохо", "скучн", "бесит"],
+      "change": ["измен", "смен", "нов", "случайн", "постав", "сдела", "примен", "переключ", "обнов"],
+      "negation": ["не"]
+    },
+    "fr": {
+      "topics": ["fond", "thème", "theme", "papier peint", "couleur", "apparence", "mode sombre", "mode clair"],
+      "keep": ["garde", "laisse"],
+      "like": ["aime", "beau", "bien", "parfait", "génial"],
+      "dislike": ["déteste", "moche", "mauvais", "ennuyeux"],
+      "change": ["change", "nouveau", "aléatoire", "mets", "applique", "génère", "essaie", "bascule"],
+      "negation": ["pas", "ne"]
+    },
+    "es": {
+      "topics": ["fondo", "tema", "papel tapiz", "color", "apariencia", "modo oscuro", "modo claro"],
+      "keep": ["mantén", "manten", "deja"],
+      "like": ["gusta", "encanta", "bonito", "bien", "perfecto"],
+      "dislike": ["odio", "feo", "malo", "aburrido"],
+      "change": ["cambia", "nuevo", "aleatorio", "pon", "aplica", "genera", "prueba", "alterna"],
+      "negation": ["no"]
+    }
+  }
+}

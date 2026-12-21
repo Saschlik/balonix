@@ -1,0 +1,46 @@
+{
+  "id": "audio.volume_down",
+  "title_de": "Lautstärke verringern",
+  "titles": {
+    "en": "Turn the volume down"
+  },
+  "anchor": "Lautstärke der Lautsprecher etwas verringern, leiser machen",
+  "zone": "green",
+  "program": "wpctl",
+  "args": [
+    "set-volume",
+    "@DEFAULT_AUDIO_SINK@",
+    "5%-"
+  ],
+  "patterns": [
+    {
+      "before": "leiser",
+      "lang": "de"
+    },
+    {
+      "before": "ton leiser",
+      "lang": "de"
+    },
+    {
+      "before": "volume down",
+      "lang": "en"
+    },
+    {
+      "before": "quieter",
+      "lang": "en"
+    },
+    {
+      "before": "тише",
+      "lang": "ru"
+    },
+    {
+      "before": "moins fort",
+      "lang": "fr"
+    },
+    {
+      "before": "más bajo",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 2000
+}

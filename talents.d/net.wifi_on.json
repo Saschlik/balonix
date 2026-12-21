@@ -1,0 +1,46 @@
+{
+  "id": "net.wifi_on",
+  "title_de": "WLAN einschalten",
+  "titles": {
+    "en": "Turn Wi-Fi on"
+  },
+  "anchor": "WLAN oder Funkverbindung des Rechners einschalten aktivieren",
+  "zone": "green",
+  "program": "nmcli",
+  "args": [
+    "radio",
+    "wifi",
+    "on"
+  ],
+  "patterns": [
+    {
+      "before": "wlan an",
+      "lang": "de"
+    },
+    {
+      "before": "wlan einschalten",
+      "lang": "de"
+    },
+    {
+      "before": "wifi on",
+      "lang": "en"
+    },
+    {
+      "before": "turn on wifi",
+      "lang": "en"
+    },
+    {
+      "before": "включи wifi",
+      "lang": "ru"
+    },
+    {
+      "before": "active le wifi",
+      "lang": "fr"
+    },
+    {
+      "before": "enciende el wifi",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 4000
+}

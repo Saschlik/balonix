@@ -1,0 +1,83 @@
+name: Security & CVE Audit
+
+on:
+  schedule:
+    # Weekly automated vulnerability check every Monday at 04:00 UTC
+    - cron: "0 4 * * 1"
+  push:
+    branches: [main, alpha]
+    paths:
+      - "flake.lock"
+      - "system/llm-agent/orchestrator/Cargo.lock"
+      - "system/security/**"
+      - ".github/workflows/security-cve.yml"
+  pull_request:
+    branches: [main, alpha]
+    paths:
+      - "flake.lock"
+      - "system/llm-agent/orchestrator/Cargo.lock"
+      - "system/security/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust-cve-audit:
+    name: Rust Orchestrator (Balo) CVE Audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit Balo Rust dependencies (RustSec)
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: system/llm-agent/orchestrator
+
+  osv-and-gate-audit:
+    name: OSV Vulnerability & Secret Gate Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run OSV-Scanner on lockfiles
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=system/llm-agent/orchestrator/Cargo.lock
+
+      - name: Verify no plaintext secrets (Grundregel #3)
+        run: |
+          set -euo pipefail
+          matches=$(git grep -niE "(password|passwd|secret|credential|api[_-]?key|token)[[:space:]]*[=:][[:space:]]*['\"][^'\"\$]{1,}" -- ':!*.md' ':!docs/**' || true)
+          if [ -n "$matches" ]; then
+            echo "Plaintext credential pattern found:"
+            echo "$matches"
+            exit 1
+          fi
+
+  nix-security-eval:
+    name: Nix Flake Security Evaluation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Restore Nix store cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Evaluate flake with hardening enabled
+        run: nix flake check --no-build

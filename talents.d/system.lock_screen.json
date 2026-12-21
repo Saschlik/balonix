@@ -1,0 +1,48 @@
+{
+  "id": "system.lock_screen",
+  "title_de": "Bildschirm sperren",
+  "titles": {
+    "en": "Lock the screen"
+  },
+  "anchor": "Sperrt die Sitzung sofort, Bildschirm wird dunkel und gesperrt",
+  "zone": "green",
+  "program": "loginctl",
+  "args": [
+    "lock-session"
+  ],
+  "patterns": [
+    {
+      "before": "bildschirm sperren",
+      "lang": "de"
+    },
+    {
+      "before": "sperre bildschirm",
+      "lang": "de"
+    },
+    {
+      "before": "bildschirm dunkel",
+      "lang": "de"
+    },
+    {
+      "before": "lock screen",
+      "lang": "en"
+    },
+    {
+      "before": "lock the screen",
+      "lang": "en"
+    },
+    {
+      "before": "заблокируй экран",
+      "lang": "ru"
+    },
+    {
+      "before": "verrouille l'écran",
+      "lang": "fr"
+    },
+    {
+      "before": "bloquea la pantalla",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 3000
+}

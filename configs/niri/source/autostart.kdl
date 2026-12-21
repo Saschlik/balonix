@@ -1,0 +1,41 @@
+// ============================================
+// STARTUP APPLICATIONS
+// ============================================
+// Note that running niri as a session supports xdg-desktop-autostart,
+// which may be more convenient to use.
+
+spawn-sh-at-startup "python3 $HOME/balonixOS/scripts/desktop_apps/balonix_boot_splash.py"
+spawn-sh-at-startup "sleep 1 && $HOME/balonixOS/configs/astal/astal-env.sh run"
+spawn-sh-at-startup "sleep 3 && uwsm app -- waycorner"
+spawn-sh-at-startup "$HOME/balonixOS/scripts/set_font.sh"
+// Local AI Engine (llama-server) is strictly on-demand via Rust Hybrid Harness (0% background VRAM in standby)
+
+// spawn-at-startup "swaybg" "-i" "${HOME}/Pictures/wallpapers/dark/0081.jpg"
+spawn-at-startup "awww-daemon" // Wallpaper Daemon
+spawn-at-startup "pywalfox" "start" // Pywalfox background daemon for Firefox/Zen theming
+spawn-sh-at-startup "$HOME/balonixOS/scripts/niri/niri_idle.sh"
+// EasyEffects removed — not installed on BalonixOS
+// VPN autostart (only if configured and logged in)
+spawn-sh-at-startup "command -v nordvpn >/dev/null 2>&1 && nordvpn status >/dev/null 2>&1 && nordvpn connect || true"
+
+// Clipboard History (Text & Images)
+spawn-at-startup "wl-paste" "--type" "text" "--watch" "cliphist" "store"
+spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
+
+// Automounting (Udiskie)
+spawn-at-startup "udiskie" "--tray"
+
+// PipeWire Audio Latency Restore
+spawn-sh-at-startup "[ -f $HOME/.config/pipewire/latency.txt ] && pw-metadata -n settings 0 clock.force-quantum $(cat $HOME/.config/pipewire/latency.txt)"
+
+// Desktop Activity Timeline Daemon (Temporal Awareness)
+spawn-sh-at-startup "python3 $HOME/balonixOS/scripts/launcher/timeline_daemon.py"
+
+// Universal Hardware DDC/CI Brightness Daemon läuft bereits deklarativ über
+// systemd.user.services.balonix-brightness-daemon (system/services/default.nix).
+
+// Interactive Session Restore Prompt (GTK4 Dialog after Reboot)
+spawn-sh-at-startup "sleep 3 && python3 $HOME/balonixOS/scripts/desktop_apps/balonix_session_restore.py --auto"
+
+// First-Boot Onboarding Assistant (exits immediately once completed)
+spawn-sh-at-startup "sleep 2 && command -v balonix-onboarding >/dev/null 2>&1 && balonix-onboarding --first-boot || true"

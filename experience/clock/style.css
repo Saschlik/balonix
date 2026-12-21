@@ -1,0 +1,356 @@
+/*
+ * Balonix Uhr — Zero-Border Material 3 Design System (GTK4 CSS)
+ * Strikt keine Borders/Outlines, keine statischen Hex-Codes, Radius <= 18px (G11).
+ */
+
+@define-color c_surface         @m3_surface_dim;
+@define-color c_card            @m3_surface_container_low;
+@define-color c_card_raised     @m3_surface_container;
+@define-color c_control         @m3_surface_container_high;
+@define-color c_hover           @m3_surface_container_highest;
+@define-color c_primary         @m3_primary;
+@define-color c_on_primary      @m3_on_primary;
+@define-color c_primary_soft    alpha(@m3_primary, 0.16);
+@define-color c_primary_softer  alpha(@m3_primary, 0.10);
+@define-color c_secondary_soft  alpha(@m3_secondary, 0.18);
+@define-color c_danger          @m3_error;
+@define-color c_on_danger       @m3_on_error;
+@define-color c_danger_soft     @m3_error_container;
+@define-color c_on_danger_soft  @m3_on_error_container;
+@define-color c_text            @m3_on_surface;
+@define-color c_dim             @m3_on_surface_variant;
+
+@define-color headerbar_shade_color  transparent;
+@define-color sidebar_shade_color    transparent;
+@define-color sidebar_border_color   transparent;
+@define-color shade_color            transparent;
+@define-color card_shade_color       transparent;
+
+* {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+window.clock-window {
+    background-color: @c_surface;
+    color: @c_text;
+    border-radius: 18px;
+}
+
+headerbar,
+headerbar.flat,
+headerbar:backdrop,
+headerbar.flat:backdrop {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    min-height: 52px;
+}
+
+scrolledwindow,
+viewport {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Top Pill Tab Switcher ── */
+.clock-tab-strip {
+    background-color: @c_card;
+    border-radius: 999px;
+    padding: 4px;
+}
+
+button.clock-pill-tab {
+    border-radius: 999px;
+    min-height: 32px;
+    padding: 0 14px;
+    background-color: transparent;
+    background-image: none;
+    color: @c_dim;
+    font-weight: 500;
+    font-size: 13px;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+button.clock-pill-tab:hover {
+    background-color: @c_control;
+    color: @c_text;
+}
+
+button.clock-pill-tab.active,
+button.clock-pill-tab.active:hover,
+button.clock-pill-tab.active:backdrop {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    font-weight: 600;
+}
+
+/* ── Cards & Sections (G11: max 18px) ── */
+.clock-card {
+    background-color: @c_card;
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+
+.clock-card-raised {
+    background-color: @c_card_raised;
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+
+.clock-banner-alert {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    border-radius: 14px;
+    padding: 10px 16px;
+}
+
+.clock-banner-alert label {
+    color: @c_on_primary;
+}
+
+/* ── Typography ── */
+.clock-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: @c_dim;
+}
+
+.clock-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: @c_text;
+}
+
+.clock-subtitle {
+    font-size: 12.5px;
+    color: @c_dim;
+}
+
+.clock-hero-digits {
+    font-family: "Geist", "Inter", sans-serif;
+    font-size: 46px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-feature-settings: "tnum";
+    color: @c_text;
+}
+
+.clock-card-digits {
+    font-family: "Geist", "Inter", sans-serif;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    font-feature-settings: "tnum";
+    color: @c_text;
+}
+
+.clock-ring-digits {
+    font-family: "Geist", "Inter", sans-serif;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    font-feature-settings: "tnum";
+    color: @c_text;
+}
+
+.clock-mono-badge {
+    font-family: "GeistMono Nerd Font", monospace;
+    font-size: 12px;
+    font-feature-settings: "tnum";
+}
+
+/* ── Inputs & Buttons ── */
+entry.clock-entry {
+    background-color: @c_control;
+    color: @c_text;
+    border-radius: 12px;
+    min-height: 38px;
+    padding: 0 12px;
+    caret-color: @c_primary;
+}
+
+entry.clock-entry:focus-within {
+    background-color: @c_hover;
+}
+
+button.clock-btn-primary {
+    background-color: @c_primary;
+    background-image: none;
+    color: @c_on_primary;
+    border-radius: 999px;
+    min-height: 38px;
+    padding: 0 18px;
+    font-weight: 600;
+    font-size: 13px;
+    transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+button.clock-btn-primary:hover {
+    opacity: 0.92;
+}
+
+button.clock-btn-secondary {
+    background-color: @c_control;
+    background-image: none;
+    color: @c_text;
+    border-radius: 999px;
+    min-height: 36px;
+    padding: 0 14px;
+    font-weight: 500;
+    font-size: 13px;
+    transition: background-color 120ms ease;
+}
+
+button.clock-btn-secondary:hover {
+    background-color: @c_hover;
+}
+
+button.clock-btn-secondary.active {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    font-weight: 600;
+}
+
+button.clock-btn-icon {
+    background-color: @c_control;
+    background-image: none;
+    color: @c_text;
+    border-radius: 999px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+button.clock-btn-icon:hover {
+    background-color: @c_hover;
+}
+
+button.clock-btn-danger {
+    background-color: @c_danger_soft;
+    background-image: none;
+    color: @c_on_danger_soft;
+    border-radius: 999px;
+    min-height: 32px;
+    min-width: 32px;
+    padding: 0 12px;
+    font-weight: 600;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+button.clock-btn-danger:hover {
+    background-color: @c_danger;
+    color: @c_on_danger;
+}
+
+button.clock-chip {
+    background-color: @c_control;
+    background-image: none;
+    color: @c_text;
+    border-radius: 999px;
+    min-height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+button.clock-chip:hover {
+    background-color: @c_hover;
+}
+
+button.clock-chip.active {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    font-weight: 600;
+}
+
+button.clock-day-pill {
+    background-color: @c_control;
+    background-image: none;
+    color: @c_dim;
+    border-radius: 999px;
+    min-width: 34px;
+    min-height: 30px;
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+button.clock-day-pill:hover {
+    background-color: @c_hover;
+    color: @c_text;
+}
+
+button.clock-day-pill.active {
+    background-color: @c_primary;
+    color: @c_on_primary;
+}
+
+.clock-badge-soft {
+    background-color: @c_primary_soft;
+    color: @c_primary;
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.clock-badge-accent {
+    background-color: @c_primary;
+    color: @c_on_primary;
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.clock-badge-danger {
+    background-color: @c_danger_soft;
+    color: @c_on_danger_soft;
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.clock-stepper-box {
+    background-color: @c_control;
+    border-radius: 12px;
+    padding: 6px 10px;
+}
+
+.clock-stepper-val {
+    font-family: "Geist", "Inter", sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    font-feature-settings: "tnum";
+    min-width: 36px;
+    color: @c_text;
+}
+
+.clock-cycle-dot {
+    background-color: @c_hover;
+    border-radius: 999px;
+    min-width: 10px;
+    min-height: 10px;
+}
+
+.clock-cycle-dot.done {
+    background-color: @c_primary;
+}
+
+.clock-lap-row {
+    background-color: @c_card;
+    border-radius: 12px;
+    padding: 10px 14px;
+}

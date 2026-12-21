@@ -1,0 +1,7 @@
+# waycorner configuration
+# Oben links: Fullscreen verlassen
+[[corner]]
+size = 12
+margin = 0
+location = "top_left"
+command = "niri msg action fullscreen-window"

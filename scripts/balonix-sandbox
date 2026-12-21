@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# ── BalonixOS — Ephemeral Bubblewrap Tool Sandbox (runInJail) ──────────────
+#
+# Pillar 2: Volatile Execution Layer
+# Safely executes untrusted AI scripts, package installations (pip, npm),
+# or external binaries in an ephemeral, isolated container.
+#
+# Guarantees:
+# - System (/nix/store, /etc) is strictly READ-ONLY.
+# - Secrets (/run/agenix, ~/.ssh, /etc/ssh) are completely MASKED by empty tmpfs.
+# - Root filesystem cannot be mutated.
+# - Process, IPC, and UTS namespaces are unshared.
+# - Network is isolated by default (use --net to allow outbound network).
+# - Discarded on exit.
+
+set -euo pipefail
+
+# Check for bwrap
+if ! command -v bwrap &>/dev/null; then
+    echo "Error: bubblewrap (bwrap) is not installed. Please enable balonix.security.sandbox in your config." >&2
+    exit 1
+fi
+
+ALLOW_NET=false
+STRICT_HOME=false
+WORKDIR="$PWD"
+
+# Parse options
+ARGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --net|--network)
+            ALLOW_NET=true
+            shift
+            ;;
+        --strict-home|--isolated-home)
+            STRICT_HOME=true
+            shift
+            ;;
+        --workdir=*)
+            WORKDIR="${1#*=}"
+            shift
+            ;;
+        -w)
+            WORKDIR="$2"
+            shift 2
+            ;;
+        --help|-h)
+            echo "Usage: balonix-sandbox [--net] [--strict-home] [-w /path/to/workdir] <command> [args...]"
+            echo ""
+            echo "Options:"
+            echo "  --net, --network        Allow outbound network access (default: isolated)"
+            echo "  --strict-home           Completely mask \$HOME with an empty tmpfs (Zero Credential Leakage)"
+            echo "  -w, --workdir DIR       Working directory to mount read-write (default: current directory)"
+            echo "  -h, --help              Show this help message"
+            exit 0
+            ;;
+        --)
+            shift
+            ARGS+=("$@")
+            break
+            ;;
+        *)
+            ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ${#ARGS[@]} -eq 0 ]]; then
+    # Default to an interactive subshell if no command specified
+    ARGS=("bash")
+fi
+
+# Base BWRAP arguments
+BWRAP_ARGS=(
+    bwrap
+    --clearenv
+    --die-with-parent
+    --new-session
+    --unshare-pid
+    --unshare-ipc
+    --unshare-uts
+)
+
+# Network namespace
+if [ "$ALLOW_NET" = false ]; then
+    BWRAP_ARGS+=(--unshare-net)
+fi
+
+# Core system mounts (strictly read-only)
+BWRAP_ARGS+=(
+    --ro-bind /nix /nix
+    --ro-bind /run/current-system /run/current-system
+    --proc /proc
+    --dev /dev
+    --tmpfs /tmp
+    --tmpfs /run
+    --ro-bind /etc /etc
+)
+
+# Standard symlinks
+if [ -d /bin ]; then
+    BWRAP_ARGS+=(--ro-bind /bin /bin)
+elif [ -e /run/current-system/sw/bin ]; then
+    BWRAP_ARGS+=(--symlink /run/current-system/sw/bin /bin)
+fi
+
+if [ -d /usr ]; then
+    BWRAP_ARGS+=(--ro-bind /usr /usr)
+fi
+
+# User home isolation & path canonicalization
+USER_NAME="${USER:-balo}"
+USER_HOME="${HOME:-/home/$USER_NAME}"
+REAL_WORKDIR="$(realpath -m "$WORKDIR")"
+REAL_HOME="$(realpath -m "$USER_HOME")"
+
+# Validate WORKDIR against sensitive system paths, dotfiles and secrets
+FORBIDDEN_EXACT=(
+    "/"
+    "/home"
+    "$REAL_HOME"
+)
+
+FORBIDDEN_PREFIXES=(
+    "/var"
+    "/usr"
+    "/bin"
+    "/sbin"
+    "/etc"
+    "/run"
+    "/nix"
+    "/boot"
+    "/root"
+    "/sys"
+    "$REAL_HOME/.ssh"
+    "$REAL_HOME/.gnupg"
+    "$REAL_HOME/.config"
+    "$REAL_HOME/.local"
+    "$REAL_HOME/.mozilla"
+    "$REAL_HOME/.aws"
+    "$REAL_HOME/.password-store"
+    "$REAL_HOME/balonixOS"
+    "$REAL_HOME/balonix-personal"
+    "$REAL_HOME/level0-secrets"
+    "/etc/balonix"
+    "/etc/balonix-personal"
+)
+
+for exact in "${FORBIDDEN_EXACT[@]}"; do
+    if [[ "$REAL_WORKDIR" == "$exact" ]]; then
+        echo "Error: Cannot mount sensitive system, configuration or secret path '$REAL_WORKDIR' as writable working directory in sandbox." >&2
+        exit 1
+    fi
+done
+
+for prefix in "${FORBIDDEN_PREFIXES[@]}"; do
+    clean_p="${prefix%/}"
+    if [[ "$REAL_WORKDIR" == "$clean_p" || "$REAL_WORKDIR" == "$clean_p"/* ]]; then
+        echo "Error: Cannot mount sensitive system, configuration or secret path '$REAL_WORKDIR' as writable working directory in sandbox." >&2
+        exit 1
+    fi
+done
+
+if [ "$STRICT_HOME" = true ]; then
+    # Strict Home Isolation: Mount an empty volatile tmpfs as $HOME (Zero Credential Leakage)
+    BWRAP_ARGS+=(--tmpfs "$USER_HOME")
+elif [ -d "$USER_HOME" ]; then
+    # Mount user home strictly read-only
+    BWRAP_ARGS+=(--ro-bind "$USER_HOME" "$USER_HOME")
+fi
+
+# Mount working directory read-write only if it is a validated safe subfolder
+if [ -d "$REAL_WORKDIR" ]; then
+    BWRAP_ARGS+=(--bind "$REAL_WORKDIR" "$REAL_WORKDIR")
+    BWRAP_ARGS+=(--chdir "$REAL_WORKDIR")
+
+    # Workspace Persistence & Backdoor Shielding:
+    # Protect critical execution triggers within the working directory (e.g. .git/hooks/pre-commit
+    # or .git/config core.fsmonitor) from being mutated by untrusted sandbox code.
+    if [ -d "$REAL_WORKDIR/.git" ]; then
+        if [ -d "$REAL_WORKDIR/.git/hooks" ]; then
+            BWRAP_ARGS+=(--ro-bind-try "$REAL_WORKDIR/.git/hooks" "$REAL_WORKDIR/.git/hooks")
+        fi
+        if [ -f "$REAL_WORKDIR/.git/config" ]; then
+            BWRAP_ARGS+=(--ro-bind-try "$REAL_WORKDIR/.git/config" "$REAL_WORKDIR/.git/config")
+        fi
+    fi
+fi
+
+# Hard Level-0 Secret & Credential Masking (MUST run after bind mounts so empty tmpfs is never overridden)
+if [ "$STRICT_HOME" = false ]; then
+    for masked_dir in \
+        "/etc/ssh" \
+        "/run/agenix" \
+        "/etc/balonix/level0-secrets" \
+        "$REAL_HOME/balonixOS/level0-secrets" \
+        "/etc/balonix-personal/level0-secrets" \
+        "$REAL_HOME/balonix-personal/level0-secrets" \
+        "$USER_HOME/.ssh" \
+        "$USER_HOME/.gnupg" \
+        "$USER_HOME/.aws" \
+        "$USER_HOME/.kube" \
+        "$USER_HOME/.docker" \
+        "$USER_HOME/.config/gh" \
+        "$USER_HOME/.config/zen" \
+        "$USER_HOME/.mozilla" \
+        "$USER_HOME/.local/share/keyrings" \
+        "$USER_HOME/.password-store" \
+        "$USER_HOME/.local/state/balonix" \
+        "$USER_HOME/.gemini" \
+        "$USER_HOME/.claude"
+    do
+        if [ -d "$masked_dir" ]; then
+            BWRAP_ARGS+=(--tmpfs "$masked_dir")
+        fi
+    done
+
+    for masked_file in \
+        "$USER_HOME/.netrc" \
+        "$USER_HOME/.git-credentials" \
+        "$USER_HOME/.bash_history" \
+        "$USER_HOME/.zsh_history"
+    do
+        if [ -f "$masked_file" ]; then
+            BWRAP_ARGS+=(--ro-bind /dev/null "$masked_file")
+        fi
+    done
+fi
+
+# Preserve essential environment variables
+BWRAP_ARGS+=(
+    --setenv USER "$USER_NAME"
+    --setenv HOME "$USER_HOME"
+    --setenv PATH "/run/current-system/sw/bin:/bin:/usr/bin:$USER_HOME/.npm-global/bin"
+    --setenv TERM "${TERM:-xterm-256color}"
+    --setenv BALONIX_SANDBOX "1"
+)
+
+# Execute jailed command
+exec "${BWRAP_ARGS[@]}" "${ARGS[@]}"

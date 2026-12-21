@@ -1,0 +1,36 @@
+// ==============================================================================
+// BALONIX - NIRI MONITOR CONFIGURATION TEMPLATE
+// ==============================================================================
+// Kopiere diese Datei nach `monitors.kdl` im selben Ordner:
+//   cp monitors.kdl.example monitors.kdl
+//
+// Passe die Ausgänge (Outputs) nach deinen Wünschen an.
+// Du kannst die Namen deiner Ausgänge ermitteln, indem du in einer Niri-Sitzung
+// folgenden Befehl ausführst:
+//   niri msg outputs
+//
+// Diese Datei `monitors.kdl` wird von Git komplett ignoriert und verbleibt lokal!
+// ==============================================================================
+
+// Laptop-Display (typischerweise eDP-1 auf Laptops)
+// output "eDP-1" {
+//     scale 1.0 // oder 1.25 für HiDPI
+// }
+
+// Standard-Desktop-Ausgang (HDMI-A-1)
+output "HDMI-A-1" {
+    // Auflösung und Bildwiederholrate (optional, z.B. "1920x1080@60.0")
+    // mode "1920x1080"
+    
+    // Position im virtuellen Layout (x, y)
+    position x=0 y=0
+    
+    // Skalierung (z.B. 1.0 für 100%, 1.25, 1.5 oder 2.0 für HiDPI)
+    scale 1.0
+}
+
+// Optionaler zweiter Bildschirm (DisplayPort)
+// output "DP-1" {
+//     position x=1920 y=0
+//     scale 1.0
+// }

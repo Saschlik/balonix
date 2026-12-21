@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "note": "Stufe-0-Vokabular als Daten, nicht als Code. Neue Sprache = Einträge hier ergänzen. Ein Präfix ohne Leerzeichen matcht auch Wortanfänge ('erzähl'), mit Leerzeichen nur an Wortgrenzen ('was ist ').",
+  "conceptual_explanation": [
+    "wie funktioniert",
+    "was ist ",
+    "was sind ",
+    "warum ",
+    "wieso ",
+    "weshalb ",
+    "erkläre ",
+    "erzähl",
+    "explain ",
+    "how does ",
+    "how do ",
+    "what is ",
+    "what are ",
+    "why ",
+    "tell me ",
+    "как работает",
+    "что такое",
+    "почему ",
+    "объясни ",
+    "comment ça marche",
+    "qu'est-ce que",
+    "pourquoi ",
+    "explique ",
+    "cómo funciona",
+    "qué es ",
+    "por qué ",
+    "explica "
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "note": "App-Verben als Daten, nicht als Code. Neue Sprache = Wörter hier ergänzen; die Sicherheits-Klassifikation (open/close/kill) hängt an der Gruppe, nicht am Wort.",
+  "open": ["open", "start", "launch", "öffnen", "öffne", "starte", "focus", "fokussiere", "открой", "запусти", "ouvre", "lance", "abre", "inicia"],
+  "close": ["close", "schließen", "schliessen", "schließe", "schliess", "schließ", "quit", "zu", "закрой", "ferme", "cierra"],
+  "kill": ["kill", "terminate", "beenden", "beende", "beend", "stop", "stopp", "stoppe", "заверши", "убей", "tue", "matar", "mata"]
+}

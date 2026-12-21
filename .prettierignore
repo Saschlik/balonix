@@ -1,0 +1,22 @@
+# ==============================================================================
+# BALONIX - PRETTIER IGNORE LIST
+# ==============================================================================
+
+# Nix-Dateien und Flake-Locks
+*.nix
+flake.lock
+
+# KDL-Dateien (Niri nutzt KDL, Prettier unterstützt dies nicht standardmäßig)
+**/*.kdl
+**/*.kdl.example
+
+# Rust / Cargo Build-Ordner
+**/target/
+
+# Node.js
+**/node_modules/
+
+# Secrets und generierte Daten
+settings/secrets/
+settings/*
+configs/matugen/generated/

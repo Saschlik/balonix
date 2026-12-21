@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "_kommentar": [
+    "Ziel-Register für Web-Aufrufe. Reine Daten: eine neue Plattform ist ein Eintrag,",
+    "kein Code. Die URL wird IMMER aus dieser Vorlage gebaut — niemals aus einer",
+    "Modell-Antwort. Genau das verhindert, dass das Modell eine beliebige Adresse",
+    "erfindet (Phishing-/Halluzinationsfläche).",
+    "{q} wird prozentkodiert eingesetzt."
+  ],
+  "fallback": {
+    "id": "web",
+    "name": "Websuche",
+    "url": "https://duckduckgo.com/?q={q}"
+  },
+  "particles": [
+    "auf", "bei", "in", "im", "nach", "für", "zu", "zum", "zur", "von", "über",
+    "the", "on", "at", "in", "for", "about", "search", "suche", "such", "finde",
+    "öffne", "open", "zeig", "zeige", "show", "mir", "mal", "bitte", "please"
+  ],
+  "sites": [
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "aliases": ["youtube", "you tube", "yt", "videos", "videoportal"],
+      "url": "https://www.youtube.com/results?search_query={q}"
+    },
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "aliases": ["wikipedia", "wiki", "enzyklopädie", "lexikon"],
+      "url": "https://de.wikipedia.org/w/index.php?search={q}"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "aliases": ["github", "git hub", "repos", "repository", "quellcode"],
+      "url": "https://github.com/search?q={q}"
+    },
+    {
+      "id": "maps",
+      "name": "OpenStreetMap",
+      "aliases": ["karte", "karten", "maps", "openstreetmap", "osm", "route", "adresse", "weg"],
+      "url": "https://www.openstreetmap.org/search?query={q}"
+    },
+    {
+      "id": "nixos",
+      "name": "NixOS-Pakete",
+      "aliases": ["nixos pakete", "nix paket", "nixos", "nixpkgs", "pakete", "packages"],
+      "url": "https://search.nixos.org/packages?channel=unstable&query={q}"
+    },
+    {
+      "id": "archwiki",
+      "name": "Arch Wiki",
+      "aliases": ["arch wiki", "archwiki", "linux dokumentation", "handbuch"],
+      "url": "https://wiki.archlinux.org/index.php?search={q}"
+    },
+    {
+      "id": "stackoverflow",
+      "name": "Stack Overflow",
+      "aliases": ["stack overflow", "stackoverflow", "stackexchange", "programmierfrage"],
+      "url": "https://stackoverflow.com/search?q={q}"
+    },
+    {
+      "id": "dict",
+      "name": "dict.cc",
+      "aliases": ["dict.cc", "dict", "übersetzung", "wörterbuch", "translation"],
+      "url": "https://www.dict.cc/?s={q}"
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "aliases": ["reddit", "forum", "community"],
+      "url": "https://www.reddit.com/search/?q={q}"
+    },
+    {
+      "id": "pinterest",
+      "name": "Pinterest",
+      "aliases": ["pinterest", "inspiration", "moodboard", "bilder"],
+      "url": "https://www.pinterest.com/search/pins/?q={q}"
+    }
+  ]
+}

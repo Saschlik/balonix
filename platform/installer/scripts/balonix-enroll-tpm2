@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# ── BalonixOS TPM2 Enrollment ───────────────────────────────────────────
+#
+# Bindet ein LUKS2-Volume an den TPM2-Chip (mit Unterstützung für klassische PCRs,
+# gehärtetes `systemd-pcrlock` Measured Boot unter Lanzaboote sowie optionalem `--pin`).
+#
+# Nutzung: sudo balonix-enroll-tpm2 <luks-device> [OPTIONEN]
+# Beispiel: sudo balonix-enroll-tpm2 /dev/nvme0n1p2 --pcrlock --wipe-tpm2
+#
+# Dokumentation: platform/storage/luks-tpm2.md
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Nutzung: sudo balonix-enroll-tpm2 <luks-device> [OPTIONEN]
+
+Optionen:
+  --pcrlock [PFAD]   Bindet an eine systemd-pcrlock-Policy (Standard: /var/lib/systemd/pcrlock.json,
+                     wird automatisch genutzt sobald die Policy existiert)
+  --pcrs <SPEC>      Erzwingt klassische statische PCR-Bindung (z. B. 0+4+7 oder 0+2+4+7)
+  --pin              Erfordert beim Boot zusätzlich zum TPM2 eine Benutzer-PIN (--tpm2-with-pin=yes)
+  --wipe-tpm2        Löscht vor dem Einschreiben alte TPM2-Slots (lässt Passphrase-/Recovery-Slots unberührt)
+  -h, --help         Zeigt diese Hilfe an
+EOF
+}
+
+DISK=""
+MODE="auto"
+PCRLOCK_PATH="/var/lib/systemd/pcrlock.json"
+PCR_SPEC="0+4+7"
+WITH_PIN=0
+WIPE_TPM2=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --pcrlock=*)
+      MODE="pcrlock"
+      PCRLOCK_PATH="${1#*=}"
+      [ -z "$PCRLOCK_PATH" ] && { echo "Fehler: --pcrlock=PFAD darf nicht leer sein." >&2; exit 1; }
+      ;;
+    --pcrlock)
+      MODE="pcrlock"
+      if [ "${2:-}" != "" ] && [[ "${2:-}" != -* ]] && [ -f "${2:-}" ]; then
+        PCRLOCK_PATH="$2"
+        shift
+      fi
+      ;;
+    --pcrs=*)
+      MODE="pcrs"
+      PCR_SPEC="${1#*=}"
+      ;;
+    --pcrs)
+      MODE="pcrs"
+      PCR_SPEC="${2:-}"
+      [ -z "$PCR_SPEC" ] && { echo "Fehler: --pcrs erwartet ein Argument (z. B. 0+4+7)." >&2; exit 1; }
+      shift
+      ;;
+    --pin)
+      WITH_PIN=1
+      ;;
+    --wipe-tpm2)
+      WIPE_TPM2=1
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "Unbekannte Option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+    *)
+      if [ -z "$DISK" ]; then
+        DISK="$1"
+      else
+        echo "Unerwartetes Argument: $1" >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+  esac
+  shift
+done
+
+if [ -z "$DISK" ]; then
+  usage >&2
+  exit 1
+fi
+
+if [ ! -b "$DISK" ]; then
+  echo "Fehler: Blockgerät nicht gefunden: $DISK" >&2
+  exit 1
+fi
+
+read_secure_boot_state() {
+  local sb_var
+  for sb_var in /sys/firmware/efi/efivars/SecureBoot-*; do
+    if [ -r "$sb_var" ]; then
+      od -An -tx1 -v "$sb_var" 2>/dev/null | head -n1 | awk '{print $NF}' || echo ""
+      return 0
+    fi
+  done
+  echo ""
+}
+
+has_non_tpm2_keyslot() {
+  local dump_out
+  if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+    dump_out=$(cryptsetup luksDump "$DISK" 2>/dev/null || true)
+  else
+    dump_out=$(sudo cryptsetup luksDump "$DISK" 2>/dev/null || true)
+  fi
+  [ -z "$dump_out" ] && return 1
+
+  printf '%s\n' "$dump_out" | awk '
+    /^Keyslots:/ { sec="keyslots"; next }
+    /^Tokens:/   { sec="tokens"; next }
+    /^Digests:/  { sec=""; next }
+    /^[^ \t]/    { sec=""; next }
+    sec == "keyslots" && /^[[:space:]]+[0-9]+:[[:space:]]+luks2/ {
+      slot=$1; sub(":", "", slot); all_slots[slot]=1
+    }
+    sec == "tokens" && /^[[:space:]]+[0-9]+:[[:space:]]+systemd-tpm2/ {
+      in_tpm=1; next
+    }
+    sec == "tokens" && /^[[:space:]]+[0-9]+:/ {
+      in_tpm=0
+    }
+    sec == "tokens" && in_tpm == 1 && /Keyslot:/ {
+      for (i=1; i<=NF; i++) {
+        if ($i == "Keyslot:") { tpm_slots[$(i+1)]=1 }
+      }
+    }
+    END {
+      for (s in all_slots) {
+        if (!(s in tpm_slots)) { exit 0 }
+      }
+      exit 1
+    }
+  '
+}
+
+if ! has_non_tpm2_keyslot; then
+  echo "Abbruch: Auf $DISK wurde kein klassischer Wiederherstellungs-Passphrase-Keyslot gefunden." >&2
+  echo "Bitte zuerst eine reguläre Passphrase im LUKS2-Header sichern, bevor TPM2 geschrieben wird." >&2
+  exit 1
+fi
+
+SB_LAST=$(read_secure_boot_state)
+
+if [ "$MODE" = "auto" ]; then
+  if [ -r "$PCRLOCK_PATH" ]; then
+    MODE="pcrlock"
+    if [ "$SB_LAST" != "01" ]; then
+      echo "WARNUNG: $PCRLOCK_PATH existiert, aber Secure Boot ist aktuell AUS." >&2
+      echo "Falls dieses pcrlock-Profil noch zu einem alten Zustand gehört, ggf. explizit '--pcrs=0+4+7' nutzen." >&2
+    fi
+  else
+    MODE="pcrs"
+  fi
+fi
+
+ARGS=(--tpm2-device=auto)
+
+if [ "$WIPE_TPM2" -eq 1 ]; then
+  ARGS+=(--wipe-slot=tpm2)
+fi
+
+if [ "$WITH_PIN" -eq 1 ]; then
+  ARGS+=(--tpm2-with-pin=yes)
+fi
+
+echo "=== BalonixOS TPM2 Enrollment ==="
+echo "Gerät:  $DISK"
+if [ "$MODE" = "pcrlock" ]; then
+  if [ ! -r "$PCRLOCK_PATH" ]; then
+    echo "Fehler: pcrlock-Policy fehlt unter $PCRLOCK_PATH." >&2
+    echo "Bitte zuerst Secure Boot + Measured Boot aktivieren und einmal neu starten." >&2
+    exit 1
+  fi
+  echo "Policy: systemd-pcrlock ($PCRLOCK_PATH)"
+  echo "Schutz: Firmware + signiertes UKI (PCR 4) + Secure Boot (PCR 7) + Boot-Phase (PCR 11)"
+  ARGS+=(--tpm2-pcrlock="$PCRLOCK_PATH")
+else
+  echo "Policy: Statische PCRs ($PCR_SPEC)"
+  if [ "$SB_LAST" != "01" ]; then
+    echo "Hinweis: Secure Boot ist noch deaktiviert. Sobald Lanzaboote aktiv ist, auf '--pcrlock' wechseln!"
+  fi
+  ARGS+=(--tpm2-pcrs="$PCR_SPEC")
+fi
+
+if [ "$WITH_PIN" -eq 1 ]; then
+  echo "PIN:    Aktiviert (Zwei-Faktor TPM2 + PIN)"
+else
+  echo "PIN:    Deaktiviert (unbeaufsichtigter Auto-Unlock; Schutz im Schlafmodus über Lockscreen)"
+fi
+echo ""
+echo "Hinweis: Bestehende Wiederherstellungs-Passphrasen bleiben unangetastet."
+echo "Sie werden einmalig zur Autorisierung nach Ihrer LUKS-Passphrase gefragt."
+echo ""
+
+if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+  systemd-cryptenroll "${ARGS[@]}" "$DISK"
+else
+  sudo systemd-cryptenroll "${ARGS[@]}" "$DISK"
+fi
+
+echo ""
+echo "=== TPM2-Registrierung abgeschlossen ==="
+echo "Slots prüfen: sudo cryptsetup luksDump $DISK"

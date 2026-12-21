@@ -1,0 +1,34 @@
+# ==============================================================================
+# BalonixOS — Ghostty Terminal Configuration
+# ==============================================================================
+# Calm, borderless Material 3 layout with GeistMono Nerd Font and Matugen colors.
+# Reload live at any time with Ctrl+Shift+, or SIGUSR2.
+# ==============================================================================
+
+# Typography
+font-family = GeistMono Nerd Font
+font-size = 11.5
+adjust-cell-height = 8%
+
+# Window & Breathing Room (No-Border BalonixOS Aesthetic)
+window-padding-x = 16
+window-padding-y = 14
+window-padding-balance = true
+window-decoration = false
+
+# Cursor & Readability
+cursor-style = bar
+cursor-style-blink = false
+bold-is-bright = false
+
+# Shell Integration & Ergonomics
+shell-integration = detect
+shell-integration-features = cursor,sudo,title
+confirm-close-surface = false
+gtk-single-instance = false
+
+# Dynamic Matugen Palette (Light & Dark aware)
+config-file = ../matugen/generated/ghostty-colors
+
+# External user overrides (never overwritten by BalonixOS updates)
+config-file = ?~/.config/balonix/overrides/ghostty.conf

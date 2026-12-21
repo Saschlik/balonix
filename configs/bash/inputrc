@@ -1,0 +1,26 @@
+# ==============================================================================
+# BalonixOS — Readline Configuration for Bash
+# ==============================================================================
+# Calm, Fish-like completion and prefix history search without audible bells.
+# ==============================================================================
+
+$include /etc/inputrc
+
+# Disable visual/audible terminal bell
+set bell-style none
+
+# Colorize file types and matching completion prefixes
+set colored-stats on
+set colored-completion-prefix on
+
+# Case-insensitive & hyphen/underscore-tolerant completion
+set completion-ignore-case on
+set completion-map-case on
+
+# Show candidates on first Tab instead of requiring double-Tab
+set show-all-if-ambiguous on
+set mark-symlinked-directories on
+
+# Prefix history search with Up/Down arrows (like Fish)
+"\e[A": history-search-backward
+"\e[B": history-search-forward

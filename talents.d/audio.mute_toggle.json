@@ -1,0 +1,34 @@
+{
+  "id": "audio.mute_toggle",
+  "title_de": "Ton stummschalten umschalten",
+  "titles": {
+    "en": "Toggle mute"
+  },
+  "anchor": "Stummschalten der Lautsprecher umschalten, Mute an oder aus",
+  "zone": "green",
+  "program": "wpctl",
+  "args": [
+    "set-mute",
+    "@DEFAULT_AUDIO_SINK@",
+    "toggle"
+  ],
+  "patterns": [
+    {
+      "before": "stummschalten",
+      "lang": "de"
+    },
+    {
+      "before": "ton aus",
+      "lang": "de"
+    },
+    {
+      "before": "mute toggle",
+      "lang": "en"
+    },
+    {
+      "before": "toggle mute",
+      "lang": "en"
+    }
+  ],
+  "timeout_ms": 2000
+}

@@ -1,0 +1,48 @@
+{
+  "id": "media.previous",
+  "title_de": "Vorherigen Titel abspielen",
+  "titles": {
+    "en": "Play the previous track"
+  },
+  "anchor": "Zum vorherigen Song oder Titel in der Wiedergabe zurückgehen",
+  "zone": "green",
+  "program": "playerctl",
+  "args": [
+    "previous"
+  ],
+  "patterns": [
+    {
+      "before": "vorheriger song",
+      "lang": "de"
+    },
+    {
+      "before": "vorherigen titel",
+      "lang": "de"
+    },
+    {
+      "before": "vorheriger titel",
+      "lang": "de"
+    },
+    {
+      "before": "previous song",
+      "lang": "en"
+    },
+    {
+      "before": "previous track",
+      "lang": "en"
+    },
+    {
+      "before": "предыдущий трек",
+      "lang": "ru"
+    },
+    {
+      "before": "titre précédent",
+      "lang": "fr"
+    },
+    {
+      "before": "canción anterior",
+      "lang": "es"
+    }
+  ],
+  "timeout_ms": 2000
+}

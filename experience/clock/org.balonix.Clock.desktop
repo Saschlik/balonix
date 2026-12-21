@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Balonix Clock
+Name[de]=Balonix Uhr
+Comment=Timers, Focus Pomodoro, Alarms, Stopwatch & World Clock
+Comment[de]=Timer, Fokus-Pomodoro, Wecker, Stoppuhr & Weltuhr
+Exec=balonix-clock %U
+Icon=org.balonix.Clock
+Terminal=false
+Categories=Utility;Clock;GTK;
+StartupNotify=true
+StartupWMClass=org.balonix.Clock
+Keywords=clock;timer;alarm;stopwatch;pomodoro;world;uhr;wecker;stoppuhr;fokus;weltuhr;countdown;

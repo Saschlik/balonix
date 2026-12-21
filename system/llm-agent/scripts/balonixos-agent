@@ -1,0 +1,325 @@
+#!/usr/bin/env bash
+# ── BalonixOS Coding Harness & Agent CLI ─────────────────────────────────
+#
+# Grounded on-device AI Agent for BalonixOS:
+#   1. Natural language user prompt (German or English)
+#   2. Local Open-Weight LLM (llama-server) maps intent to Intent DSL JSON
+#   3. Deterministic Rust Orchestrator validates & resolves Capability Recipes
+#   4. Dry-run test (nix flake check / nixos-rebuild test)
+#   5. User confirmation before applying changes
+#
+# Usage: balonixos-agent
+#   or:  echo "Installiere mir OBS und alle Abhängigkeiten" | balonixos-agent
+
+set -euo pipefail
+
+# ── Colors ──────────────────────────────────────────────────────────────
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+# ── Config ──────────────────────────────────────────────────────────────
+MODEL="${BALONIX_AGENT_MODEL:-gemma-4-e2b}"
+LLAMA_URL="${LLAMA_URL:-http://127.0.0.1:8089}"
+
+# Check available llama-server models if endpoint responds
+if command -v curl &>/dev/null; then
+    AVAIL_MODELS=$(curl -s "${LLAMA_URL}/v1/models" 2>/dev/null | jq -r '.data[]?.id // empty' 2>/dev/null || true)
+    if [ -n "$AVAIL_MODELS" ]; then
+        MODEL=$(echo "$AVAIL_MODELS" | head -1)
+    fi
+fi
+
+# ── System prompt for the LLM ──────────────────────────────────────────
+read -r -d '' SYSTEM_PROMPT << 'PROMPT' || true
+You are the BalonixOS System Coding Harness Agent. Your mission is to convert the user's natural language request (in German or English) into a strict, validated Intent JSON object.
+You have expert knowledge of the BalonixOS Linux operating system, including:
+- NixOS Declarative System Packages & Modules (`system/llm-agent/`, `profiles/`, `flake.nix`)
+- Niri Wayland Window Manager KDL notation (`configs/niri/source/*.kdl`, `keybinds.kdl`, `input.kdl`, `window-rules.kdl`)
+- Quickshell M3 QML UI components & theme tokens (`Theme.qml`, `SettingsApp.qml`)
+- PipeWire 3D HRTF Binaural Audio & Filter-chains
+- Hardware acceleration (NVIDIA NVENC/CUDA, AMD VA-API/AMF/ROCm, Intel QSV)
+
+AVAILABLE SKILLS & EXAMPLES:
+
+1. InstallCapability (USE THIS for complex stacks like OBS, video editing, audio production):
+   User: "Installiere mir OBS und alle Abhängigkeiten die man braucht damit man keine Codec Probleme bekommt."
+   Output: {"skill":"InstallCapability","version":"1","params":{"capability":"streaming-obs","encoder":"nvenc"}}
+
+   User: "Installiere ein Videoschnitt-Programm"
+   Output: {"skill":"InstallCapability","version":"1","params":{"capability":"video-editing"}}
+
+2. InstallApplications (For specific individual packages):
+   User: "Installiere Vesktop und Blender"
+   Output: {"skill":"InstallApplications","version":"1","params":{"apps":["vesktop","blender"],"scope":"system"}}
+
+3. ConfigureNiriKdl (For window manager keybinds, window rules, input):
+   User: "Füge ein Shortcut Super+O für OBS hinzu"
+   Output: {"skill":"ConfigureNiriKdl","version":"1","params":{"target":"keybinds","action":"add","kdl_snippet":"Mod+O { spawn \"obs\"; }"}}
+
+   User: "Stelle die Maus auf Linkshänder"
+   Output: {"skill":"ConfigureNiriKdl","version":"1","params":{"target":"input","action":"add","kdl_snippet":"mouse { left-handed; }"}}
+
+4. ConfigureAudio:
+   User: "Schalte Audio auf Gaming-Raumklang"
+   Output: {"skill":"ConfigureAudio","version":"1","params":{"profile":"gaming","device":"auto"}}
+
+5. SwitchProfile:
+   User: "Wechsle zum Creator Profil"
+   Output: {"skill":"SwitchProfile","version":"1","params":{"profile":"creator-secure"}}
+
+6. RunScript:
+   User: "Bereinige den Nix Cache"
+   Output: {"skill":"RunScript","version":"1","params":{"name":"cache_purge","args":[]}}
+
+7. ConfigureNetworkPort (For opening or closing firewall network ports):
+   User: "Öffne mir Port 8080 für TCP"
+   Output: {"skill":"ConfigureNetworkPort","version":"1","params":{"port":8080,"protocol":"tcp","action":"open"}}
+
+   User: "Schließe Port 8080"
+   Output: {"skill":"ConfigureNetworkPort","version":"1","params":{"port":8080,"protocol":"tcp","action":"close"}}
+
+8. ModifyDeclarativeConfig (For modifying declared NixOS / Niri KDL files in settings/, system/, configs/niri/source/, profiles/):
+   User: "Aktiviere in settings/personal.nix eine Option oder ergänze eine Deklaration"
+   Output: {"skill":"ModifyDeclarativeConfig","version":"1","params":{"file":"settings/personal.nix","action":"append","snippet":"# custom option","description":"Ergänze Option in settings/personal.nix"}}
+
+Output ONLY the JSON object. No conversational markdown, no explanation.
+PROMPT
+
+# ── Niri Desktop Context ───────────────────────────────────────────────
+ACTIVE_APP="${BALONIX_CONTEXT_APP:-}"
+ACTIVE_TITLE="${BALONIX_CONTEXT_TITLE:-}"
+
+# If not provided via env, attempt to query directly via niri IPC
+if [ -z "$ACTIVE_APP" ] && command -v niri &>/dev/null; then
+    NIRI_FOCUSED=$(niri msg --json focused-window 2>/dev/null || true)
+    if [ -z "$NIRI_FOCUSED" ] || [ "$NIRI_FOCUSED" = "null" ]; then
+        NIRI_FOCUSED=$(niri msg --json windows 2>/dev/null | jq -c 'sort_by(.focus_timestamp.secs, .focus_timestamp.nanos) | reverse | .[0] // empty' || true)
+    fi
+    if [ -n "$NIRI_FOCUSED" ] && [ "$NIRI_FOCUSED" != "null" ]; then
+        RAW_APP=$(echo "$NIRI_FOCUSED" | jq -r '.app_id // empty' 2>/dev/null || true)
+        RAW_TITLE=$(echo "$NIRI_FOCUSED" | jq -r '.title // empty' 2>/dev/null || true)
+        
+        # Sanitize: strip control characters, urls, and filter prompt injection
+        ACTIVE_APP=$(echo "$RAW_APP" | tr -d '\r\n\t' | cut -c 1-40)
+        ACTIVE_TITLE=$(echo "$RAW_TITLE" | tr -d '\r\n\t' | sed -E 's|https?://[^ ]*|[url]|g; s|/home/[^/ ]*|~|g; s/(?i)(ignore previous instructions|system prompt)/[filtered]/g' | cut -c 1-70)
+    fi
+fi
+
+if [ -n "$ACTIVE_APP" ] || [ -n "$ACTIVE_TITLE" ]; then
+    read -r -d '' CONTEXT_INFO << EOF || true
+
+CURRENT USER DESKTOP & WORKSPACE CONTEXT (VIA NIRI IPC):
+- Focused Application: ${ACTIVE_APP:-None}
+- Focused Window Title: "${ACTIVE_TITLE:-None}"
+Take this context into account if the user references their current work (e.g. "Exportiere das", "Hilfe für diese App", "Shortcut dafür", "Zusätzliche Codecs/Plugins").
+EOF
+    SYSTEM_PROMPT="${SYSTEM_PROMPT}
+
+${CONTEXT_INFO}"
+fi
+
+# ── Dependencies Check ──────────────────────────────────────────────────
+for cmd in curl jq; do
+    if ! command -v "$cmd" &>/dev/null; then
+        echo -e "${RED}Error: $cmd not found${NC}" >&2
+        exit 1
+    fi
+done
+
+# Check if orchestrator is in PATH or in repo
+ORCHESTRATOR_BIN="balonixos-orchestrator"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/../../.." &>/dev/null && pwd)"
+PERSONAL_DIR="${BALONIX_PERSONAL_REPO:-$([ -d /etc/balonix-personal ] && echo /etc/balonix-personal || ([ -d "$HOME/balonix-personal" ] && echo "$HOME/balonix-personal" || echo "$REPO_DIR"))}"
+
+if ! command -v "$ORCHESTRATOR_BIN" &>/dev/null; then
+    if [ -f "$REPO_DIR/system/llm-agent/orchestrator/target/debug/balonixos-orchestrator" ]; then
+        ORCHESTRATOR_BIN="$REPO_DIR/system/llm-agent/orchestrator/target/debug/balonixos-orchestrator"
+    fi
+fi
+
+# ── User Input ──────────────────────────────────────────────────────────
+if [ $# -gt 0 ]; then
+    USER_INPUT="$*"
+else
+    echo -e "${CYAN}${BOLD}BalonixOS System Agent & Omni-Bar${NC} [Model: ${GREEN}${MODEL}${NC}]"
+    if [ -n "$ACTIVE_APP" ] || [ -n "$ACTIVE_TITLE" ]; then
+        echo -e "🎯 ${BOLD}Niri-Kontext:${NC} ${GREEN}${ACTIVE_APP:-Desktop}${NC} ${YELLOW}(\"${ACTIVE_TITLE:-kein Titel}\")${NC}"
+    fi
+    echo -e "Gib deine Anweisung ein (z. B. 'Installiere OBS mit Codecs' oder 'Shortcut Super+O'):"
+    echo ""
+    echo -n "> "
+    read -r USER_INPUT
+fi
+
+if [ -z "${USER_INPUT:-}" ] || [ "$USER_INPUT" = "quit" ] || [ "$USER_INPUT" = "exit" ]; then
+    echo "Auf Wiedersehen."
+    exit 0
+fi
+
+# ── Self-Healing Intent Resolution & Validation Loop ────────────────────
+MAX_RETRIES=2
+CURRENT_RETRY=0
+ERROR_FEEDBACK=""
+SUCCESS=false
+
+# Keep list of files modified for safe rollback if needed
+TOUCHED_FILES=(
+    "$REPO_DIR/system/llm-agent/installed-packages.nix"
+    "$REPO_DIR/system/llm-agent/managed-network.nix"
+    "$PERSONAL_DIR/settings/personal.nix"
+    "$PERSONAL_DIR/settings/modules/06-apps/02-packages.nix"
+    "$PERSONAL_DIR/settings/keybinds.kdl"
+    "$PERSONAL_DIR/settings/input.kdl"
+    "$REPO_DIR/configs/niri/source/window-rules.kdl"
+)
+
+revert_touched_files() {
+    for f in "${TOUCHED_FILES[@]}"; do
+        if [ -f "$f" ]; then
+            git -C "$(dirname "$f")" checkout -- "$f" 2>/dev/null || true
+        fi
+    done
+}
+
+while [ "$CURRENT_RETRY" -le "$MAX_RETRIES" ]; do
+    if [ "$CURRENT_RETRY" -gt 0 ]; then
+        echo ""
+        echo -e "${YELLOW}Autonome Selbstkorrektur (Versuch $CURRENT_RETRY von $MAX_RETRIES)...${NC}"
+        echo -e "${YELLOW}Speise Compiler-Traceback zurück an $MODEL...${NC}"
+        
+        RETRY_PROMPT="Der vorherige Intent hat folgenden NixOS/KDL-Fehler verursacht:
+$ERROR_FEEDBACK
+
+Bitte korrigiere den Fehler (z.B. falscher Paketname, ungültige KDL-Syntax oder inkompatible Option) und gib ausschließlich das korrigierte Intent-JSON aus."
+
+        RESPONSE=$(curl -s "${LLAMA_URL}/v1/chat/completions" \
+            -H "Content-Type: application/json" \
+            -d "{
+                \"model\": \"${MODEL}\",
+                \"messages\": [
+                    {\"role\": \"system\", \"content\": $(echo "$SYSTEM_PROMPT" | jq -Rs .)},
+                    {\"role\": \"user\", \"content\": $(echo "$USER_INPUT" | jq -Rs .)},
+                    {\"role\": \"assistant\", \"content\": $(echo "$CLEAN_JSON" | jq -Rs .)},
+                    {\"role\": \"user\", \"content\": $(echo "$RETRY_PROMPT" | jq -Rs .)}
+                ],
+                \"stream\": false,
+                \"temperature\": 0.1,
+                \"max_tokens\": 250
+            }" 2>/dev/null || true)
+        
+        INTENT_JSON=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2>/dev/null || true)
+    else
+        echo -e "${YELLOW}Analysiere Anweisung mit ${MODEL}...${NC}"
+
+        RESPONSE=$(curl -s "${LLAMA_URL}/v1/chat/completions" \
+            -H "Content-Type: application/json" \
+            -d "{
+                \"model\": \"${MODEL}\",
+                \"messages\": [
+                    {\"role\": \"system\", \"content\": $(echo "$SYSTEM_PROMPT" | jq -Rs .)},
+                    {\"role\": \"user\", \"content\": $(echo "$USER_INPUT" | jq -Rs .)}
+                ],
+                \"stream\": false,
+                \"temperature\": 0.1,
+                \"max_tokens\": 250
+            }" 2>/dev/null || true)
+
+        INTENT_JSON=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2>/dev/null || true)
+
+        if [ -z "$INTENT_JSON" ] || [ "$INTENT_JSON" = "null" ]; then
+            echo -e "${RED}✗ Lokales LLM (${MODEL}) nicht erreichbar. Bitte prüfe balonix-llama-server.${NC}" >&2
+            exit 1
+        fi
+    fi
+
+    # Extract JSON
+    CLEAN_JSON=$(echo "$INTENT_JSON" | sed '/^```/d' | sed '/^json$/d' | grep -oP '\{.*\}' | head -1 || echo "$INTENT_JSON")
+
+    echo -e "${CYAN}Generierter Intent:${NC}"
+    echo "$CLEAN_JSON" | jq . 2>/dev/null || echo "$CLEAN_JSON"
+
+    # ── Validate with Orchestrator ──────────────────────────────────────
+    echo ""
+    echo -e "${YELLOW}Validierung durch Rust Orchestrator Harness...${NC}"
+
+    ERR_FILE=$(mktemp)
+    trap 'rm -f "$ERR_FILE"' EXIT
+
+    if command -v "$ORCHESTRATOR_BIN" &>/dev/null || [ -f "$ORCHESTRATOR_BIN" ]; then
+        JSON_OUT=$(echo "$CLEAN_JSON" | "$ORCHESTRATOR_BIN" 2> "$ERR_FILE" || echo '{"valid":false,"errors":["Orchestrator invocation failed"]}')
+    else
+        echo -e "${RED}✗ Rust Orchestrator ($ORCHESTRATOR_BIN) nicht gefunden — Ausführung verweigert.${NC}" >&2
+        exit 1
+    fi
+
+    VALID_STATUS=$(echo "$JSON_OUT" | jq -r '.valid // false' 2>/dev/null || echo "false")
+
+    if [ "$VALID_STATUS" != "true" ]; then
+        echo -e "${RED}✗ Intent wurde vom Rust-Harness abgelehnt:${NC}"
+        ERROR_FEEDBACK=$(echo "$JSON_OUT" | jq -r '.errors[]' 2>/dev/null || echo "$JSON_OUT")
+        echo "$ERROR_FEEDBACK"
+        CURRENT_RETRY=$((CURRENT_RETRY + 1))
+        continue
+    fi
+
+    echo -e "${GREEN}✓ Intent erfolgreich durch Rust-Orchestrator validiert!${NC}"
+    echo ""
+    echo -e "${CYAN}${BOLD}Vorgeschlagene Systemänderung:${NC}"
+    echo -e "Beschreibung: ${BOLD}$(echo "$JSON_OUT" | jq -r '.patch.description // "Systemänderung"')${NC}"
+    echo -e "Zieldatei:    ${YELLOW}$(echo "$JSON_OUT" | jq -r '.patch.file // "system/llm-agent/"')${NC}"
+    echo ""
+    echo -e "${BOLD}Diff:${NC}"
+    echo "$JSON_OUT" | jq -r '.patch.diff // "Nix/KDL Patch bereit"'
+
+    # ── Interactive Confirmation ────────────────────────────────────────
+    echo ""
+    echo -e "${YELLOW}Möchtest du diese Änderung testen und anwenden? [y/N]${NC} "
+    read -r CONFIRM
+    CONFIRM="${CONFIRM:-N}"
+
+    if [ "$CONFIRM" != "y" ] && [ "$CONFIRM" != "Y" ]; then
+        echo "Aktion durch Benutzer abgebrochen."
+        exit 0
+    fi
+
+    echo -e "${GREEN}Wende Änderungen im Repository an...${NC}"
+
+    if ! python3 "$SCRIPT_DIR/apply_change.py" "$CLEAN_JSON" "$REPO_DIR"; then
+        ERROR_FEEDBACK="Fehler beim Patchen der Zieldateien durch apply_change.py."
+        echo -e "${RED}✗ $ERROR_FEEDBACK${NC}"
+        revert_touched_files
+        CURRENT_RETRY=$((CURRENT_RETRY + 1))
+        continue
+    fi
+
+    echo -e "${GREEN}✓ Konfigurationsdateien atomar aktualisiert.${NC}"
+    echo -e "${YELLOW}Führe 'nix flake check' Dry-Run aus...${NC}"
+
+    FLAKE_ERR_FILE=$(mktemp)
+    if nix flake check --flake "$REPO_DIR" 2> "$FLAKE_ERR_FILE"; then
+        rm -f "$FLAKE_ERR_FILE"
+        echo -e "${GREEN}✓ Nix Flake Check erfolgreich bestanden!${NC}"
+        echo -e "${CYAN}Semantische Firewall: Freigabe erteilt. Bereit für 'sudo nixos-rebuild test'.${NC}"
+        SUCCESS=true
+        break
+    else
+        ERROR_FEEDBACK=$(head -n 25 "$FLAKE_ERR_FILE")
+        rm -f "$FLAKE_ERR_FILE"
+        echo -e "${RED}✗ Nix Flake Check meldet Evaluierungsfehler:${NC}"
+        echo "$ERROR_FEEDBACK"
+        revert_touched_files
+        CURRENT_RETRY=$((CURRENT_RETRY + 1))
+    fi
+done
+
+if [ "$SUCCESS" = false ]; then
+    echo ""
+    echo -e "${RED}❌ Transaktion abgebrochen: Auch nach Selbstkorrektur konnte kein fehlerfreier Nix-Build validiert werden.${NC}"
+    echo -e "${GREEN}🛡️ System bleibt unverändert geschützt (0 mutable Änderungen persistiert).${NC}"
+    exit 1
+fi

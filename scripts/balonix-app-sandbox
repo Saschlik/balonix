@@ -1,0 +1,288 @@
+#!/usr/bin/env bash
+# ── BalonixOS — Declarative GUI App Sandbox (Bubblewrap + Wayland/Portals) ──
+#
+# Runs everyday desktop GUI applications (web browsers, PDF/document viewers,
+# messengers) inside an unprivileged Bubblewrap namespace while masking Level-0
+# secrets, SSH/GnuPG keys, cloud credentials, and orchestrator state.
+#
+# Preserves selective Wayland, GPU (/dev/dri), PipeWire, and D-Bus session
+# sockets (required for XDG Desktop Portals) without exposing ssh-agent/gpg-agent.
+
+set -euo pipefail
+
+if ! command -v bwrap &>/dev/null; then
+    echo "Error: bubblewrap (bwrap) is not installed. Enable balonix.security.appSandbox in NixOS." >&2
+    exit 1
+fi
+
+ALLOW_NET=true
+RO_HOME=false
+MASK_BROWSERS=false
+RW_PATHS=()
+ARGS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --no-net)
+            ALLOW_NET=false
+            shift
+            ;;
+        --ro-home)
+            RO_HOME=true
+            shift
+            ;;
+        --mask-browsers)
+            MASK_BROWSERS=true
+            shift
+            ;;
+        --rw)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --rw requires a path argument." >&2
+                exit 1
+            fi
+            RW_PATHS+=("$2")
+            shift 2
+            ;;
+        --rw=*)
+            RW_PATHS+=("${1#*=}")
+            shift
+            ;;
+        --help|-h)
+            cat <<'EOF'
+Usage: balonix-app-sandbox [OPTIONS] [--] <command> [args...]
+
+Isolates desktop GUI apps with Bubblewrap while keeping Wayland, PipeWire,
+GPU rendering, and XDG Desktop Portals functional.
+
+Options:
+  --no-net          Disable network access inside the sandbox (--unshare-net)
+  --ro-home         Mount $HOME read-only instead of read-write
+  --mask-browsers   Mask browser profile directories with empty tmpfs
+  --rw PATH         Bind a specific safe directory/file read-write (repeatable)
+  -h, --help        Show this help message
+EOF
+            exit 0
+            ;;
+        --)
+            shift
+            ARGS+=("$@")
+            break
+            ;;
+        *)
+            ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ${#ARGS[@]} -eq 0 ]]; then
+    echo "Error: Missing command to execute. Use --help for usage." >&2
+    exit 1
+fi
+
+UID_NUM="$(id -u)"
+USER_NAME="${USER:-$(id -un)}"
+USER_HOME="${HOME:-/home/$USER_NAME}"
+REAL_HOME="$(realpath -m "$USER_HOME")"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID_NUM}"
+
+_validate_rw_path() {
+    local real_p
+    real_p="$(realpath -m "$1")"
+    local forbidden_exact=(
+        "/"
+        "/home"
+        "$REAL_HOME"
+    )
+    local forbidden_prefixes=(
+        "/var"
+        "/usr"
+        "/bin"
+        "/sbin"
+        "/etc"
+        "/run"
+        "/nix"
+        "/boot"
+        "/root"
+        "/sys"
+        "$REAL_HOME/.ssh"
+        "$REAL_HOME/.gnupg"
+        "$REAL_HOME/.config"
+        "$REAL_HOME/.local"
+        "$REAL_HOME/.mozilla"
+        "$REAL_HOME/.aws"
+        "$REAL_HOME/.kube"
+        "$REAL_HOME/.password-store"
+        "$REAL_HOME/balonixOS"
+        "$REAL_HOME/balonix-personal"
+        "$REAL_HOME/level0-secrets"
+        "/etc/balonix"
+        "/etc/balonix-personal"
+    )
+
+    local exact prefix clean_p
+    for exact in "${forbidden_exact[@]}"; do
+        if [[ "$real_p" == "$exact" ]]; then
+            echo "Error: Refusing sensitive writable path '$real_p' in GUI app sandbox." >&2
+            exit 1
+        fi
+    done
+    for prefix in "${forbidden_prefixes[@]}"; do
+        clean_p="${prefix%/}"
+        if [[ "$real_p" == "$clean_p" || "$real_p" == "$clean_p"/* ]]; then
+            echo "Error: Refusing sensitive writable path '$real_p' in GUI app sandbox." >&2
+            exit 1
+        fi
+    done
+    printf '%s\n' "$real_p"
+}
+
+BWRAP_ARGS=(
+    bwrap
+    --clearenv
+    --die-with-parent
+    --new-session
+    --unshare-pid
+    --unshare-uts
+)
+
+if [[ "$ALLOW_NET" = false ]]; then
+    BWRAP_ARGS+=(--unshare-net)
+fi
+
+# Read-only system layers & hardware rendering devices
+BWRAP_ARGS+=(
+    --ro-bind /nix /nix
+    --ro-bind /run/current-system /run/current-system
+    --ro-bind /etc /etc
+    --proc /proc
+    --dev /dev
+    --dev-bind-try /dev/dri /dev/dri
+    --dev-bind-try /dev/shm /dev/shm
+    --tmpfs /tmp
+    --tmpfs /run
+)
+
+if [[ -d /bin ]]; then
+    BWRAP_ARGS+=(--ro-bind /bin /bin)
+elif [[ -e /run/current-system/sw/bin ]]; then
+    BWRAP_ARGS+=(--symlink /run/current-system/sw/bin /bin)
+fi
+
+if [[ -d /usr ]]; then
+    BWRAP_ARGS+=(--ro-bind /usr /usr)
+fi
+
+# Selective Wayland / D-Bus / PipeWire runtime mounts (keeps ssh-agent & gpg-agent hidden)
+BWRAP_ARGS+=(--dir "$RUNTIME_DIR")
+WL_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+if [[ -S "$RUNTIME_DIR/$WL_DISPLAY" ]]; then
+    BWRAP_ARGS+=(--bind "$RUNTIME_DIR/$WL_DISPLAY" "$RUNTIME_DIR/$WL_DISPLAY")
+elif [[ -S "$RUNTIME_DIR/wayland-0" ]]; then
+    WL_DISPLAY="wayland-0"
+    BWRAP_ARGS+=(--bind "$RUNTIME_DIR/wayland-0" "$RUNTIME_DIR/wayland-0")
+fi
+
+for rt_entry in bus pipewire-0 pulse dconf at-spi doc; do
+    if [[ -e "$RUNTIME_DIR/$rt_entry" ]]; then
+        BWRAP_ARGS+=(--bind "$RUNTIME_DIR/$rt_entry" "$RUNTIME_DIR/$rt_entry")
+    fi
+done
+
+# User home mount (read-only or read-write) + optional validated --rw paths
+if [[ -d "$REAL_HOME" ]]; then
+    if [[ "$RO_HOME" = true ]]; then
+        BWRAP_ARGS+=(--ro-bind "$REAL_HOME" "$REAL_HOME")
+    else
+        BWRAP_ARGS+=(--bind "$REAL_HOME" "$REAL_HOME")
+    fi
+fi
+
+for rw_raw in "${RW_PATHS[@]}"; do
+    validated_rw="$(_validate_rw_path "$rw_raw")"
+    if [[ -e "$validated_rw" ]]; then
+        BWRAP_ARGS+=(--bind "$validated_rw" "$validated_rw")
+    fi
+done
+
+# Hard Level-0 Secret & Credential Masking (appended AFTER all home/--rw mounts)
+for masked_dir in \
+    "/etc/ssh" \
+    "/run/agenix" \
+    "/etc/balonix/level0-secrets" \
+    "/etc/balonix-personal/level0-secrets" \
+    "$REAL_HOME/balonixOS/level0-secrets" \
+    "$REAL_HOME/balonix-personal/level0-secrets" \
+    "$REAL_HOME/.ssh" \
+    "$REAL_HOME/.gnupg" \
+    "$REAL_HOME/.aws" \
+    "$REAL_HOME/.kube" \
+    "$REAL_HOME/.docker" \
+    "$REAL_HOME/.config/gh" \
+    "$REAL_HOME/.local/share/keyrings" \
+    "$REAL_HOME/.password-store" \
+    "$REAL_HOME/.local/state/balonix" \
+    "$REAL_HOME/.gemini" \
+    "$REAL_HOME/.claude"
+do
+    if [[ -d "$masked_dir" ]]; then
+        BWRAP_ARGS+=(--tmpfs "$masked_dir")
+    fi
+done
+
+if [[ "$MASK_BROWSERS" = true ]]; then
+    for browser_dir in \
+        "$REAL_HOME/.mozilla" \
+        "$REAL_HOME/.config/chromium" \
+        "$REAL_HOME/.config/google-chrome" \
+        "$REAL_HOME/.config/BraveSoftware" \
+        "$REAL_HOME/.config/vivaldi" \
+        "$REAL_HOME/.config/librewolf" \
+        "$REAL_HOME/.config/epiphany"
+    do
+        if [[ -d "$browser_dir" ]]; then
+            BWRAP_ARGS+=(--tmpfs "$browser_dir")
+        fi
+    done
+fi
+
+for masked_file in \
+    "$REAL_HOME/.netrc" \
+    "$REAL_HOME/.git-credentials" \
+    "$REAL_HOME/.bash_history" \
+    "$REAL_HOME/.zsh_history"
+do
+    if [[ -f "$masked_file" ]]; then
+        BWRAP_ARGS+=(--ro-bind /dev/null "$masked_file")
+    fi
+done
+
+# Safe GUI environment variables
+BWRAP_ARGS+=(
+    --setenv USER "$USER_NAME"
+    --setenv HOME "$REAL_HOME"
+    --setenv PATH "/run/current-system/sw/bin:/bin:/usr/bin"
+    --setenv XDG_RUNTIME_DIR "$RUNTIME_DIR"
+    --setenv WAYLAND_DISPLAY "$WL_DISPLAY"
+    --setenv XDG_SESSION_TYPE "${XDG_SESSION_TYPE:-wayland}"
+    --setenv XDG_CURRENT_DESKTOP "${XDG_CURRENT_DESKTOP:-niri}"
+    --setenv BALONIX_APP_SANDBOX "1"
+)
+
+for env_var in \
+    DBUS_SESSION_BUS_ADDRESS \
+    GTK_THEME \
+    QT_QPA_PLATFORM \
+    LANG \
+    LC_ALL \
+    FONTCONFIG_FILE \
+    NIXOS_OZONE_WL \
+    XCURSOR_THEME \
+    XCURSOR_SIZE
+do
+    if [[ -n "${!env_var:-}" ]]; then
+        BWRAP_ARGS+=(--setenv "$env_var" "${!env_var}")
+    fi
+done
+
+exec "${BWRAP_ARGS[@]}" -- "${ARGS[@]}"

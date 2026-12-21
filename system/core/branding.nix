@@ -44,7 +44,7 @@ in
     extraOSReleaseArgs = {
       LOGO              = "distributor-logo-balonix";
       HOME_URL          = "https://github.com/Saschlik/balonix";
-      DOCUMENTATION_URL = "https://github.com/Saschlik/balonix/tree/main/docs";
+      DOCUMENTATION_URL = "https://github.com/Saschlik/balonix/tree/alpha/docs";
       SUPPORT_URL       = "https://github.com/Saschlik/balonix/issues";
       BUG_REPORT_URL    = "https://github.com/Saschlik/balonix/issues";
       VENDOR_URL        = "https://github.com/Saschlik/balonix";

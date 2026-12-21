@@ -173,15 +173,15 @@ fi
 
 echo ""
 if has_gum; then
-  USER_DISPLAY_NAME=$(gum input --placeholder "Ihr Name (z. B. Monika oder Peter)" --value "Monika")
+  USER_DISPLAY_NAME=$(gum input --placeholder "Ihr Name (z. B. Alex)")
 else
-  read -rp "Ihr Name [Monika]: " USER_DISPLAY_NAME
-  USER_DISPLAY_NAME="${USER_DISPLAY_NAME:-Monika}"
+  read -rp "Ihr Name [user]: " USER_DISPLAY_NAME
 fi
 
 # System-Benutzername ableiten (kleingeschrieben, ohne Umlaute/Sonderzeichen)
 CLEAN_USER=$(echo "$USER_DISPLAY_NAME" | tr '[:upper:]' '[:lower:]' | sed -e 's/ä/ae/g' -e 's/ö/oe/g' -e 's/ü/ue/g' -e 's/ß/ss/g' | tr -cd 'a-z0-9_-')
-[ -z "$CLEAN_USER" ] && CLEAN_USER="monika"
+[ -z "$CLEAN_USER" ] && CLEAN_USER="user"
+[ -z "$USER_DISPLAY_NAME" ] && USER_DISPLAY_NAME="$CLEAN_USER"
 
 USER_PASSWORD="$DISK_PASSWORD"
 if has_gum; then

@@ -13,7 +13,6 @@
   <a href="https://nixos.org"><img src="https://img.shields.io/badge/NixOS-26.11%20Unstable-5277C3?logo=nixos&logoColor=white" alt="NixOS" /></a>
   <a href="https://github.com/YaLTeR/niri"><img src="https://img.shields.io/badge/Compositor-Niri%20Scrollable%20Tiling-2AA198" alt="Niri" /></a>
   <a href="https://github.com/Aylur/ags"><img src="https://img.shields.io/badge/Shell-AGS%2FAstal%20%2B%20Libadwaita-E5A50A" alt="Shell" /></a>
-  <img src="https://img.shields.io/badge/Design-No--Border%20%2B%20Material%203-9B59B6" alt="Design" />
   <img src="https://img.shields.io/badge/Security-TPM2%20%2B%20LUKS2%20%2B%20Agenix-2ECC71" alt="Security" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License" /></a>
 </p>

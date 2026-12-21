@@ -61,6 +61,54 @@
           "unit": "%"
         }
       ]
+    },
+    "apps_nix_search": {
+      "domain": "apps.packages",
+      "tier": "session",
+      "zone": "green",
+      "executor": "settings",
+      "title": {
+        "en": "Search Nix packages",
+        "de": "Nix-Pakete suchen"
+      },
+      "phrases": [
+        "paket suchen",
+        "nix suchen",
+        "software suchen"
+      ]
+    },
+    "apps_nix_install": {
+      "domain": "apps.packages",
+      "tier": "generation",
+      "zone": "yellow",
+      "executor": "settings",
+      "title": {
+        "en": "Install Nix package",
+        "de": "Paket installieren"
+      },
+      "phrases": [
+        "paket installieren",
+        "app installieren",
+        "programm installieren",
+        "install package"
+      ]
+    },
+    "apps_nix_uninstall": {
+      "domain": "apps.packages",
+      "tier": "generation",
+      "zone": "yellow",
+      "executor": "settings",
+      "title": {
+        "en": "Uninstall Nix package",
+        "de": "Paket deinstallieren"
+      },
+      "phrases": [
+        "deinstallieren",
+        "paket entfernen",
+        "paket deinstallieren",
+        "uninstall",
+        "wieder loswerden"
+      ]
     }
   },
   "audio_cycle_source": {
@@ -288,11 +336,13 @@
       "file manager"
     ]
   },
-  "apps_nix_search": {
+  "open_nix_shelf": {
     "phrases": [
-      "paket suchen",
-      "nix suchen",
-      "software suchen"
+      "app store",
+      "nix shelf",
+      "software store",
+      "paket store",
+      "apps entdecken"
     ]
   },
   "apps_nix_rebuild": {
@@ -650,31 +700,6 @@
       "server hinzufügen",
       "werkzeugserver hinzufügen",
       "mcp eintragen"
-    ]
-  },
-  "apps_nix_install": {
-    "title": {
-      "en": "Install Nix package",
-      "de": "Paket installieren"
-    },
-    "phrases": [
-      "paket installieren",
-      "app installieren",
-      "programm installieren",
-      "install package"
-    ]
-  },
-  "apps_nix_uninstall": {
-    "title": {
-      "en": "Uninstall Nix package",
-      "de": "Paket deinstallieren"
-    },
-    "phrases": [
-      "deinstallieren",
-      "paket entfernen",
-      "paket deinstallieren",
-      "uninstall",
-      "wieder loswerden"
     ]
   },
   "printer_print_file": {

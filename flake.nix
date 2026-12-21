@@ -61,6 +61,13 @@
       url = "github:Saschlik/niri-canvas";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # ── Nix Shelf: App-Store-Inspired Package Storefront (Level 3) ──────
+    # Standalone MPL-2.0 GTK4/Libadwaita package store for NixOS.
+    nix-shelf = {
+      url = "github:Saschlik/nix-shelf";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, ... } @ inputs: {

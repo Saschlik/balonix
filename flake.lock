@@ -236,6 +236,26 @@
         "type": "github"
       }
     },
+    "nix-shelf": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797893986,
+        "narHash": "sha256-mGQDZZg+luUWoiW4Quh7E3kz9/RNVU3/XHGfsEbaf1U=",
+        "owner": "Saschlik",
+        "repo": "nix-shelf",
+        "rev": "f4caf5283eaf416698ac38a3421844b11a4ee9f7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Saschlik",
+        "repo": "nix-shelf",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797460341,
@@ -299,6 +319,7 @@
         "lanzaboote": "lanzaboote",
         "niri": "niri",
         "niri-canvas": "niri-canvas",
+        "nix-shelf": "nix-shelf",
         "nixpkgs": "nixpkgs"
       }
     },

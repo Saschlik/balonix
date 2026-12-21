@@ -214,6 +214,27 @@ def _act_open_onboarding(_args):
         subprocess.Popen(["python3", live_main], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def _act_open_nix_shelf(args):
+    tab = str(args[0]).strip().lower() if args else "discover"
+    if tab not in ("discover", "categories", "search", "installed"):
+        tab = "discover"
+    shelf_bin = shutil.which("nix-shelf")
+    local_bin = os.path.expanduser("~/nix-shelf/bin/nix-shelf")
+    extra_arg = [f"--tab={tab}"] if tab != "discover" else []
+    if shelf_bin:
+        cmd = ["uwsm", "app", "--", shelf_bin, *extra_arg] if shutil.which("uwsm") else [shelf_bin, *extra_arg]
+        subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif os.path.isfile(local_bin) and os.access(local_bin, os.X_OK):
+        subprocess.Popen([local_bin, *extra_arg], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif shutil.which("nix"):
+        subprocess.Popen(
+            ["nix", "run", "github:Saschlik/nix-shelf", "--", *extra_arg],
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+
 def _act_ai_set_persona_field(args):
     if len(args) >= 2:
         field_key = args[0]
@@ -491,6 +512,7 @@ HANDLERS = {
     "calendar_remove_source": _act_calendar_remove_source,
     "open_balonix_space": _act_open_balonix_space,
     "open_onboarding": _act_open_onboarding,
+    "open_nix_shelf": _act_open_nix_shelf,
     "ai_set_persona_field": _act_ai_set_persona_field,
     "ai_toggle_talent": _act_ai_toggle_talent,
     "ai_set_stt_field": _act_ai_set_stt_field,

@@ -70,6 +70,8 @@ in
     yad                    # GUI dialog tool for AI recorder/transcriber scripts
   ]) ++ lib.optionals (inputs ? niri-canvas) [
     inputs.niri-canvas.packages.${system}.default # Niri Canvas (visual multi-monitor layout manager)
+  ] ++ lib.optionals (inputs ? nix-shelf) [
+    inputs.nix-shelf.packages.${system}.default # Nix Shelf (App-Store-inspired NixOS package storefront)
   ];
 
   # Primary GUI File Manager with plugins

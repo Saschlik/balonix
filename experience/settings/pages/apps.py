@@ -1,4 +1,4 @@
-"""Apps & Pakete — Standard-Programme, Nix-Suche/Installation, Onboarding & Flatpak."""
+"""Apps & Pakete — App Store (Nix Shelf), Standard-Programme, Onboarding & Flatpak."""
 
 import gi
 
@@ -8,7 +8,7 @@ from gi.repository import Gtk
 
 import tokens as T
 from i18n import tr
-from widgets import Section, button, entry, info, select
+from widgets import Section, button, info, select
 
 
 def _apps(s):
@@ -21,6 +21,26 @@ def build(window, status) -> Gtk.Widget:
     apps = _apps(status)
     ctx = PageCtx(window, "applications")
     root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=T.SPACE["xxl"])
+
+    store = Section(
+        "p.apps.store.title",
+        description="p.apps.store.description",
+        rows=[
+            button("open-store", "p.apps.store.open",
+                   label="p.apps.store.open.label",
+                   description="p.apps.store.open.description",
+                   action="open_nix_shelf",
+                   args=("discover",),
+                   style="suggested-action",
+                   icon="system-software-install-symbolic"),
+            button("open-store-installed", "p.apps.store.installed",
+                   label="p.apps.store.installed.label",
+                   description="p.apps.store.installed.description",
+                   action="open_nix_shelf",
+                   args=("installed",),
+                   icon="package-x-generic-symbolic"),
+        ],
+    )
 
     defaults = Section(
         "p.apps.defaults.title",
@@ -55,54 +75,9 @@ def build(window, status) -> Gtk.Widget:
                    label="p.apps.onboarding.open.label",
                    description="p.apps.onboarding.open.description",
                    action="open_onboarding",
-                   style="suggested-action",
                    icon="applications-system-symbolic"),
         ],
     )
-
-    search = Section(
-        "p.apps.nix.title",
-        description="p.apps.nix.description",
-        rows=[
-            entry("nix-search", "p.apps.nix.search",
-                  placeholder="p.apps.nix.search.placeholder",
-                  action="apps_nix_search",
-                  label="p.apps.nix.search.label",
-                  icon="system-search-symbolic"),
-        ],
-    )
-
-    results_section = None
-    found = (apps.get("nixSearch") or {})
-    results = found.get("results") or []
-    if results:
-        rows = []
-        query = str(found.get("query") or "")
-        for item in results[:6]:
-            attr = str(item.get("attr") or item.get("pname") or "")
-            installed = bool(item.get("isInstalled"))
-            version = str(item.get("version") or "").strip() or None
-            desc = str(item.get("description") or "").strip()[:90] or None
-            rows.append(
-                button(
-                    f"nix-{attr}",
-                    attr,
-                    label="p.apps.nix.remove.label" if installed else "p.apps.nix.install.label",
-                    description=desc,
-                    badge=version,
-                    action="apps_nix_uninstall" if installed else "apps_nix_install",
-                    args=(attr,),
-                    style="destructive-action" if installed else "suggested-action",
-                    icon="emblem-ok-symbolic" if installed else "package-x-generic-symbolic",
-                    literal=True,
-                )
-            )
-        results_section = Section("p.apps.nix.results", description="p.apps.nix.results.description", rows=rows)
-    elif str(found.get("query") or "").strip():
-        results_section = Section(
-            "p.apps.nix.results",
-            rows=[info("nix-empty", "p.apps.nix.empty", value=str(found.get("query") or ""), mono=True)],
-        )
 
     flatpaks = apps.get("installedFlatpaks") or []
     flatpak_rows = [
@@ -143,11 +118,6 @@ def build(window, status) -> Gtk.Widget:
         ],
     )
 
-    active_sections = [search]
-    if results_section is not None:
-        active_sections.append(results_section)
-    active_sections.extend([onboarding, rebuild, defaults, flatpak])
-
-    for section in active_sections:
+    for section in (store, onboarding, rebuild, defaults, flatpak):
         root.append(section.build(status, ctx))
     return root

@@ -225,9 +225,7 @@ pub(super) fn parse_clock_clause(
         return Some(ClockAppIntent::CancelAlarm { target, remove });
     }
 
-    if (has_cancel && (has_timer_cue || decision_favors_clock))
-        || (has_timer_cue && has_off_cue && !has_digits)
-    {
+    if (has_cancel && (has_timer_cue || decision_favors_clock)) || (has_timer_cue && has_off_cue) {
         return Some(ClockAppIntent::CancelTimer { target: None });
     }
 

@@ -263,20 +263,88 @@ pub fn is_multi_clause_compound(q_lower: &str) -> bool {
     orient_hits >= 2
 }
 
+/// Pure case-insensitive ASCII substring search returning exact UTF-8 byte offsets
+/// `(start, end)` inside `haystack` (safe even when `to_lowercase()` changes byte length).
+pub fn find_ascii_ci(haystack: &str, needle_ascii_lower: &str) -> Option<(usize, usize)> {
+    let n_bytes = needle_ascii_lower.as_bytes();
+    let h_bytes = haystack.as_bytes();
+    if n_bytes.is_empty() || n_bytes.len() > h_bytes.len() {
+        return None;
+    }
+    for (idx, _) in haystack.char_indices() {
+        let end = idx + n_bytes.len();
+        if end <= h_bytes.len()
+            && haystack.is_char_boundary(end)
+            && h_bytes[idx..end].eq_ignore_ascii_case(n_bytes)
+        {
+            return Some((idx, end));
+        }
+    }
+    None
+}
+
+/// Closed-class dictation/quote detector (ADR-0015 R2): prevents quoted text or
+/// explicit note/memo prefixes (e.g. `"notiere: monitor aus dem schrank holen"`)
+/// from being interpreted as desktop control commands.
+pub fn is_dictation_or_note_prefix(query: &str) -> bool {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if matches!(trimmed.chars().next(), Some('"' | '„' | '»' | '\'')) {
+        return true;
+    }
+    let Some((head, tail)) = trimmed.split_once(':') else {
+        return false;
+    };
+    if tail.trim().is_empty() {
+        return false;
+    }
+    let head_low = head.trim().to_lowercase();
+    let last_word = head_low.split_whitespace().last().unwrap_or("");
+    matches!(
+        last_word,
+        "notiere"
+            | "notieren"
+            | "notiz"
+            | "merke"
+            | "merken"
+            | "erinnere"
+            | "erinnerung"
+            | "note"
+            | "memo"
+            | "reminder"
+            | "todo"
+            | "aufgabe"
+            | "zitat"
+            | "quote"
+            | "text"
+            | "schreib"
+            | "schreibe"
+            | "nachricht"
+            | "message"
+            | "mail"
+            | "email"
+            | "betreff"
+            | "subject"
+            | "sag"
+            | "sage"
+    )
+}
+
 /// Parse conversational side-by-side window arrangement:
 /// e.g. "kannst du antigravity links und zen browser rechts platzieren" -> ("antigravity", "zen browser")
 pub fn parse_arrange_window_apps(query: &str) -> Option<(String, String)> {
-    let q_low = query.to_lowercase();
-    let links_pos = q_low.find("links")?;
-    let rechts_pos = q_low.find("rechts")?;
+    let (links_start, links_end) = find_ascii_ci(query, "links")?;
+    let (rechts_start, rechts_end) = find_ascii_ci(query, "rechts")?;
 
-    let (left_raw, right_raw) = if links_pos < rechts_pos {
-        let left_part = &query[..links_pos];
-        let after_links = &query[links_pos + 5..rechts_pos];
+    let (left_raw, right_raw) = if links_start < rechts_start {
+        let left_part = &query[..links_start];
+        let after_links = query.get(links_end..rechts_start)?;
         (left_part, after_links)
     } else {
-        let right_part = &query[..rechts_pos];
-        let after_rechts = &query[rechts_pos + 6..links_pos];
+        let right_part = &query[..rechts_start];
+        let after_rechts = query.get(rechts_end..links_start)?;
         (after_rechts, right_part)
     };
 

@@ -14,11 +14,15 @@
   ],
   "patterns": [
     {
-      "before": "stummschalten",
+      "before": "lautsprecher stummschalten",
       "lang": "de"
     },
     {
-      "before": "ton aus",
+      "before": "ton stummschalten",
+      "lang": "de"
+    },
+    {
+      "before": "audio stummschalten",
       "lang": "de"
     },
     {

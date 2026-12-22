@@ -243,6 +243,7 @@ fn catalog_vector_matching_selects_safe_winner_and_detects_ties() {
             },
         ],
         meta,
+        mean_vec: None,
     };
 
     assert_eq!(
@@ -513,6 +514,7 @@ fn attachment_bypasses_all_stage1_catalog_and_talent_routes() {
                 title_de: "Ausgabe stummschalten".into(),
             },
         )]),
+        mean_vec: None,
     };
     let sig = IntentSignal {
         kind: IntentKind::Action,
@@ -548,6 +550,133 @@ fn media_attachment_detector_matches_paths_and_uris_only() {
     assert!(query_has_media_attachment("data:image/jpeg;base64,abc"));
     assert!(!query_has_media_attachment("such meine png bilder"));
     assert!(!query_has_media_attachment("mach nachtlicht an"));
+}
+
+#[test]
+fn escalate_intent_kind_is_never_turned_into_action() {
+    let mut unit_vec = vec![0.0_f32; 4];
+    unit_vec[0] = 1.0;
+    let cat = CatalogVectorIndex {
+        items: vec![CatalogItemVector {
+            id: "theme_toggle".into(),
+            unit_vec: unit_vec.clone(),
+        }],
+        meta: HashMap::from([(
+            "theme_toggle".into(),
+            CatalogEntryMeta {
+                zone: "green".into(),
+                title_de: "Theme wechseln".into(),
+            },
+        )]),
+        mean_vec: None,
+    };
+    let sig = IntentSignal {
+        kind: IntentKind::Escalate,
+        kind_confidence: 0.99,
+        candidates: vec![TalentCandidate {
+            talent_id: "studio_media".into(),
+            score: 0.99,
+        }],
+        source: IntentSource::VectorHead,
+        query_vec: Some(unit_vec),
+    };
+    let vec_scores = &[("pw.mic_mute_toggle", 0.99), ("pw.active_streams", 0.99)];
+    assert_eq!(
+        decide_semantic_route_with_vector_os(
+            "unklare anfrage",
+            Some(&sig),
+            Some(&cat),
+            Some(vec_scores),
+            default_flags(),
+        ),
+        SemanticDecision::None
+    );
+}
+
+#[test]
+fn narrow_question_or_chitchat_mood_never_leaks_mutating_actions() {
+    let q_sig = IntentSignal {
+        kind: IntentKind::Question,
+        kind_confidence: 0.64,
+        candidates: vec![],
+        source: IntentSource::Embedding,
+        query_vec: None,
+    };
+    let c_sig = IntentSignal {
+        kind: IntentKind::Chitchat,
+        kind_confidence: 0.64,
+        candidates: vec![],
+        source: IntentSource::Embedding,
+        query_vec: None,
+    };
+    let scores = &[("pw.mic_mute_toggle", 0.90)];
+    assert_eq!(
+        decide_semantic_route_with_vector_os(
+            "status query alpha",
+            Some(&q_sig),
+            None,
+            Some(scores),
+            default_flags(),
+        ),
+        SemanticDecision::None
+    );
+    assert_eq!(
+        decide_semantic_route_with_vector_os(
+            "social remark beta",
+            Some(&c_sig),
+            None,
+            Some(scores),
+            default_flags(),
+        ),
+        SemanticDecision::None
+    );
+}
+
+#[test]
+fn conditional_soft_refusal_and_polarity_flip_block_semantic_mutation() {
+    let mut unit_vec = vec![0.0_f32; 4];
+    unit_vec[0] = 1.0;
+    let cat = CatalogVectorIndex {
+        items: vec![CatalogItemVector {
+            id: "theme_toggle".into(),
+            unit_vec: unit_vec.clone(),
+        }],
+        meta: HashMap::from([(
+            "theme_toggle".into(),
+            CatalogEntryMeta {
+                zone: "green".into(),
+                title_de: "Theme wechseln".into(),
+            },
+        )]),
+        mean_vec: None,
+    };
+    let sig = IntentSignal {
+        kind: IntentKind::Action,
+        kind_confidence: 0.95,
+        candidates: vec![],
+        source: IntentSource::Embedding,
+        query_vec: Some(unit_vec),
+    };
+    assert_eq!(
+        decide_semantic_route_with_vector_os(
+            "leave the theme alone",
+            Some(&sig),
+            Some(&cat),
+            Some(&[("pw.mic_mute_toggle", 0.90)]),
+            default_flags(),
+        ),
+        SemanticDecision::None
+    );
+    assert_eq!(
+        decide_semantic_route_with_vector_os(
+            "schalte vollbild ein",
+            Some(&sig),
+            None,
+            Some(&[("niri.fullscreen_off", 0.92)]),
+            default_flags(),
+        ),
+        SemanticDecision::None
+    );
 }
 
 /// Property-based generalization of the A/B fixes (e8ffc25c): noise below the

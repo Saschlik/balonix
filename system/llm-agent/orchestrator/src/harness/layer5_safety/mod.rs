@@ -13,13 +13,14 @@ pub mod desktop_undo;
 mod firewall;
 pub mod landlock;
 mod sanitize;
+pub mod state_io;
 mod undo;
 
 pub use undo::ZeroCostUndoManager;
 
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,37 +77,63 @@ pub struct InjectionFirewallVerdict {
 pub struct UndoTransaction {
     pub tx_id: String,
     pub timestamp_epoch: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epoch_ms: Option<u64>,
     pub summary: String,
     pub files: Vec<UndoFileEntry>,
+}
+
+impl UndoTransaction {
+    pub fn epoch_millis(&self) -> u64 {
+        self.epoch_ms
+            .unwrap_or_else(|| self.timestamp_epoch.saturating_mul(1000))
+    }
+}
+
+struct DeclarativeRoots {
+    state_dir: Option<PathBuf>,
+    configs_dir: Option<PathBuf>,
+    mod_dirs: Vec<PathBuf>,
+    exact_files: Vec<PathBuf>,
 }
 
 pub struct SafetyCage;
 
 impl SafetyCage {
-    /// Enforce the hard Ring 0 & Ring 1 boundary in Rust.
+    /// Enforce the hard Ring 0 & Ring 1 boundary in Rust using case-insensitive
+    /// path-component matching (INV-P01: no substring false positives on e.g. `diskothek`,
+    /// while bare `platform` and `level0-secrets` directories are always `BlackForbidden`).
     pub fn classify_path_zone(path_str: &str) -> SafetyZone {
-        let p = Path::new(path_str);
+        let normalized = path_str.replace('\\', "/");
+        let p = Path::new(&normalized);
         if p.components().any(|c| matches!(c, Component::ParentDir)) {
             return SafetyZone::BlackForbidden;
         }
-        let normalized = path_str.replace('\\', "/");
-        if normalized.contains("level0-secrets")
-            || normalized.contains("agenix")
-            || normalized.ends_with(".age")
-            || normalized.contains("/platform/")
-            || normalized.starts_with("platform/")
-            || normalized.contains("disko")
-            || normalized.contains("luks")
-        {
-            return SafetyZone::BlackForbidden;
+        let mut last_comp_lower = String::new();
+        for comp in p.components() {
+            let Component::Normal(os) = comp else {
+                continue;
+            };
+            let lower = os.to_string_lossy().to_lowercase();
+            let clean = lower.trim_end_matches('.');
+            let is_disko_or_luks = matches!(clean, "disko" | "luks")
+                || ((clean.ends_with(".nix") || clean.ends_with(".age"))
+                    && (clean == "disko.nix"
+                        || clean == "luks.nix"
+                        || clean.starts_with("disko-")
+                        || clean.starts_with("disko_")
+                        || clean.starts_with("luks-")
+                        || clean.starts_with("luks_")));
+            if matches!(clean, "level0-secrets" | "agenix" | "platform")
+                || is_disko_or_luks
+                || clean.ends_with(".age")
+            {
+                return SafetyZone::BlackForbidden;
+            }
+            last_comp_lower = clean.to_string();
         }
 
-        let lower_zone = normalized.to_lowercase();
-        if lower_zone.contains("installed-packages.nix")
-            || lower_zone.contains("managed-network.nix")
-            || lower_zone.ends_with(".nix")
-            || lower_zone.ends_with(".kdl")
-        {
+        if last_comp_lower.ends_with(".nix") || last_comp_lower.ends_with(".kdl") {
             return SafetyZone::YellowBundledDiff;
         }
 
@@ -200,12 +227,20 @@ impl SafetyCage {
             ));
         }
 
-        let canonical_home =
-            fs::canonicalize(home_dir).unwrap_or_else(|_| std::path::PathBuf::from(home_dir));
+        let canonical_home = fs::canonicalize(home_dir)
+            .map_err(|e| format!("Home-Verzeichnis konnte nicht aufgelöst werden: {}", e))?;
         let candidate = Path::new(&expanded);
+        let candidate_is_symlink = fs::symlink_metadata(candidate)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false);
         let check_target = if candidate.exists() {
             fs::canonicalize(candidate)
                 .map_err(|e| format!("Pfad konnte nicht aufgelöst werden: {}", e))?
+        } else if candidate_is_symlink {
+            return Err(format!(
+                "Defekter symbolischer Link wurde blockiert: {}",
+                trimmed
+            ));
         } else if must_exist {
             return Err(format!("Datei oder Ordner nicht gefunden: {}", trimmed));
         } else {
@@ -235,6 +270,71 @@ impl SafetyCage {
         Ok(check_target)
     }
 
+    /// Closed structural rule (ADR-0015, R-01) shared by Undo and `file_io`:
+    /// blocks anything outside `$HOME`, vaults, forbidden zones, and hidden persistence
+    /// paths (`.bashrc`, `.config/autostart`, `.config/systemd/user`, `.local/bin`, ...).
+    /// Inside `$HOME`, only visible user files and `.config/balonix` / `.local/share/balonix`
+    /// (excluding `state/`) are writable.
+    pub fn is_forbidden_user_write_target(home_dir: &str, path_str: &str) -> bool {
+        if Self::classify_path_zone(path_str) == SafetyZone::BlackForbidden
+            || Self::is_sensitive_user_path(path_str)
+        {
+            return true;
+        }
+        let Ok(rel) = Path::new(path_str).strip_prefix(Path::new(home_dir)) else {
+            return true;
+        };
+        let comps: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
+        let Some(first) = comps.first() else {
+            return true;
+        };
+        if !first.starts_with('.') {
+            return false;
+        }
+        let balonix_data = (*first == ".config" && comps.get(1) == Some(&"balonix"))
+            || (*first == ".local"
+                && comps.get(1) == Some(&"share")
+                && comps.get(2) == Some(&"balonix"));
+        !balonix_data
+    }
+
+    /// Returns `true` if `target` or any ancestor strictly beneath `home_dir` is a symlink
+    /// (catches intermediate directory symlinks redirecting writes into persistence zones).
+    pub fn has_symlink_ancestor_under(home_dir: &str, target: &Path) -> bool {
+        let home_path = Path::new(home_dir);
+        let canon_home = fs::canonicalize(home_path).ok();
+        let mut curr: Option<&Path> = Some(target);
+        while let Some(node) = curr {
+            if node == home_path || canon_home.as_deref() == Some(node) {
+                break;
+            }
+            if let Ok(meta) = fs::symlink_metadata(node) {
+                if meta.file_type().is_symlink() {
+                    return true;
+                }
+            }
+            curr = node.parent();
+        }
+        false
+    }
+
+    /// Expands `~/`, `$HOME/`, or relative paths against `home_dir` (lexically, no I/O).
+    pub fn expand_user_path_lexical(home_dir: &str, raw_path: &str) -> PathBuf {
+        let trimmed = raw_path.trim().trim_matches('"').trim_matches('\'').trim();
+        let home = home_dir.trim_end_matches('/');
+        if let Some(rest) = trimmed.strip_prefix("~/") {
+            PathBuf::from(format!("{}/{}", home, rest))
+        } else if trimmed == "~" {
+            PathBuf::from(home)
+        } else if let Some(rest) = trimmed.strip_prefix("$HOME/") {
+            PathBuf::from(format!("{}/{}", home, rest))
+        } else if Path::new(trimmed).is_relative() {
+            PathBuf::from(format!("{}/{}", home, trimmed))
+        } else {
+            PathBuf::from(trimmed)
+        }
+    }
+
     fn is_forbidden_ipv4(ip: std::net::Ipv4Addr) -> bool {
         let oct = ip.octets();
         ip.is_loopback()
@@ -247,12 +347,15 @@ impl SafetyCage {
             || oct[0] == 0
     }
 
-    fn is_forbidden_ip(ip: std::net::IpAddr) -> bool {
+    pub fn is_forbidden_ip(ip: std::net::IpAddr) -> bool {
         match ip {
             std::net::IpAddr::V4(v4) => Self::is_forbidden_ipv4(v4),
             std::net::IpAddr::V6(v6) => {
                 if let Some(mapped) = v6.to_ipv4_mapped() {
                     return Self::is_forbidden_ipv4(mapped);
+                }
+                if let Some(compat) = v6.to_ipv4() {
+                    return Self::is_forbidden_ipv4(compat);
                 }
                 let segs = v6.segments();
                 v6.is_loopback()
@@ -260,6 +363,7 @@ impl SafetyCage {
                     || v6.is_multicast()
                     || (segs[0] & 0xfe00) == 0xfc00
                     || (segs[0] & 0xffc0) == 0xfe80
+                    || (segs[0] == 0x0064 && segs[1] == 0xff9b)
             }
         }
     }
@@ -268,14 +372,20 @@ impl SafetyCage {
         if host.parse::<u128>().is_ok() {
             return true;
         }
+        if let Some(hex_body) = host.strip_prefix("0x") {
+            if !hex_body.is_empty() && hex_body.chars().all(|c| c.is_ascii_hexdigit()) {
+                return true;
+            }
+        }
         let labels: Vec<&str> = host.split('.').collect();
         if labels.is_empty() || labels.len() > 4 {
             return false;
         }
         let all_numeric_forms = labels.iter().all(|l| {
             !l.is_empty()
-                && (l.starts_with("0x")
-                    || (l.len() > 1 && l.starts_with('0'))
+                && (l
+                    .strip_prefix("0x")
+                    .is_some_and(|h| !h.is_empty() && h.chars().all(|c| c.is_ascii_hexdigit()))
                     || l.chars().all(|c| c.is_ascii_digit()))
         });
         if !all_numeric_forms {
@@ -287,12 +397,16 @@ impl SafetyCage {
                 .any(|l| l.starts_with("0x") || (l.len() > 1 && l.starts_with('0')))
     }
 
-    /// Validates an external URL against SSRF, alternative IP notations, IPv6-mapped IPv4,
-    /// local loopback/RFC1918 targets, and disallowed schemes.
+    /// Validates an external URL against SSRF, alternative IP notations (decimal/hex/octal),
+    /// IPv6-mapped/compatible/NAT64 IPv4, zone IDs, backslashes, and disallowed schemes.
     pub fn validate_public_web_url(raw_url: &str) -> Result<String, String> {
         let cleaned = raw_url.trim().trim_matches('"').trim_matches('\'').trim();
-        if cleaned.is_empty() || cleaned.chars().any(|c| c.is_control() || c.is_whitespace()) {
-            return Err("Ungültige Web-Adresse (Leerzeichen oder Steuerzeichen).".to_string());
+        if cleaned.is_empty()
+            || cleaned
+                .chars()
+                .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        {
+            return Err("Ungültige Web-Adresse (Leer-, Steuerzeichen oder Backslash).".to_string());
         }
         let lower = cleaned.to_lowercase();
         let rest = if let Some(r) = lower.strip_prefix("https://") {
@@ -303,8 +417,10 @@ impl SafetyCage {
             return Err("Nur http:// oder https:// Adressen sind erlaubt.".to_string());
         };
         let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-        if authority.is_empty() || authority.contains('@') {
-            return Err("Ungültige Host-Angabe oder eingebettete Zugangsdaten.".to_string());
+        if authority.is_empty() || authority.contains('@') || authority.contains('%') {
+            return Err(
+                "Ungültige Host-Angabe, Zone-ID oder eingebettete Zugangsdaten.".to_string(),
+            );
         }
         let host_raw = if authority.starts_with('[') {
             authority
@@ -339,6 +455,91 @@ impl SafetyCage {
         Ok(cleaned.to_string())
     }
 
+    /// Resolves `host:port` and rejects the target if ANY resolved address is forbidden (SSRF).
+    /// Callers performing HTTP requests can connect directly to the returned pinned addresses.
+    #[allow(dead_code)]
+    pub fn validate_resolved_ips(
+        host: &str,
+        port: u16,
+    ) -> Result<Vec<std::net::SocketAddr>, String> {
+        use std::net::ToSocketAddrs;
+        let addrs: Vec<std::net::SocketAddr> = (host, port)
+            .to_socket_addrs()
+            .map_err(|e| format!("DNS-Auflösung für {} fehlgeschlagen: {}", host, e))?
+            .collect();
+        if addrs.is_empty() {
+            return Err(format!("Keine IP-Adresse für {} gefunden.", host));
+        }
+        for addr in &addrs {
+            if Self::is_forbidden_ip(addr.ip()) {
+                return Err(format!(
+                    "DNS-Ziel {} löst auf blockierte IP {} auf (SSRF-Schutz).",
+                    host,
+                    addr.ip()
+                ));
+            }
+        }
+        Ok(addrs)
+    }
+
+    fn declarative_allowlist_roots(home_dir: &str, canonicalize_roots: bool) -> DeclarativeRoots {
+        let repo_root = crate::harness::resolve_balonix_root(home_dir);
+        let personal_root = std::env::var("BALONIX_PERSONAL_REPO")
+            .ok()
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.exists())
+            .unwrap_or_else(|| Path::new(home_dir).join("balonix-personal"));
+
+        let norm = |p: PathBuf| -> Option<PathBuf> {
+            if canonicalize_roots {
+                fs::canonicalize(p).ok()
+            } else {
+                Some(fs::canonicalize(&p).unwrap_or(p))
+            }
+        };
+
+        DeclarativeRoots {
+            state_dir: norm(repo_root.join("state")),
+            configs_dir: norm(repo_root.join("configs")),
+            mod_dirs: [
+                norm(personal_root.join("settings/modules")),
+                norm(repo_root.join("settings/modules")),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+            exact_files: [
+                norm(personal_root.join("settings/personal.nix")),
+                norm(repo_root.join("settings/personal.nix")),
+                norm(repo_root.join("system/llm-agent/installed-packages.nix")),
+                norm(repo_root.join("system/llm-agent/managed-network.nix")),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+        }
+    }
+
+    fn matches_declarative_allowlist(target: &Path, roots: &DeclarativeRoots) -> bool {
+        if let Some(ref state_dir) = roots.state_dir {
+            if target.starts_with(state_dir) {
+                return true;
+            }
+        }
+        if let Some(ref cfg_dir) = roots.configs_dir {
+            if target.starts_with(cfg_dir) {
+                return true;
+            }
+        }
+        if roots.mod_dirs.iter().any(|dir| {
+            target.starts_with(dir) && target.extension().and_then(|e| e.to_str()) == Some("nix")
+        }) {
+            return true;
+        }
+        roots.exact_files.iter().any(|p| p == target)
+    }
+
     /// Strict canonical allowlist for declarative mutations (`apply` / `undo`).
     /// Only allows existing files inside `~/balonixOS/state/`, `~/balonixOS/configs/`,
     /// `~/balonix-personal/settings/modules/**/*.nix` (ADR-0013), or legacy agent Nix targets.
@@ -357,57 +558,61 @@ impl SafetyCage {
             Ok(c) => c,
             Err(_) => return false,
         };
+        let roots = Self::declarative_allowlist_roots(home_dir, true);
+        Self::matches_declarative_allowlist(&canonical_target, &roots)
+    }
+
+    /// Single-source-of-truth validation helper (R-01, INV-P04/INV-P05) used by `validator::validate`
+    /// so `ModifyDeclarativeConfig` enforces the EXACT same write-fence as `declarative.rs`.
+    pub fn is_declarative_path_allowed_for_validation(home_dir: &str, raw_path: &str) -> bool {
+        let trimmed = raw_path.trim().trim_matches('"').trim_matches('\'').trim();
+        if trimmed.is_empty() || trimmed.contains('\0') {
+            return false;
+        }
         let repo_root = crate::harness::resolve_balonix_root(home_dir);
-        let personal_root = std::env::var("BALONIX_PERSONAL_REPO")
-            .ok()
-            .filter(|v| !v.is_empty())
-            .map(std::path::PathBuf::from)
-            .filter(|p| p.exists())
-            .unwrap_or_else(|| Path::new(home_dir).join("balonix-personal"));
-
-        let allowed_state = fs::canonicalize(repo_root.join("state")).ok();
-        let allowed_configs = fs::canonicalize(repo_root.join("configs")).ok();
-        let allowed_personal_modules =
-            fs::canonicalize(personal_root.join("settings/modules")).ok();
-        let allowed_personal_nix =
-            fs::canonicalize(personal_root.join("settings/personal.nix")).ok();
-        let allowed_repo_modules = fs::canonicalize(repo_root.join("settings/modules")).ok();
-        let allowed_repo_personal_nix =
-            fs::canonicalize(repo_root.join("settings/personal.nix")).ok();
-        let allowed_pkg =
-            fs::canonicalize(repo_root.join("system/llm-agent/installed-packages.nix")).ok();
-        let allowed_net =
-            fs::canonicalize(repo_root.join("system/llm-agent/managed-network.nix")).ok();
-
-        if let Some(state_dir) = allowed_state {
-            if canonical_target.starts_with(&state_dir) {
-                return true;
-            }
-        }
-        if let Some(cfg_dir) = allowed_configs {
-            if canonical_target.starts_with(&cfg_dir) {
-                return true;
-            }
-        }
-        for mod_dir in [allowed_personal_modules, allowed_repo_modules]
-            .into_iter()
-            .flatten()
+        let expanded = if trimmed.starts_with("~/")
+            || trimmed == "~"
+            || trimmed.starts_with("$HOME/")
+            || Path::new(trimmed).is_absolute()
         {
-            if canonical_target.starts_with(&mod_dir)
-                && canonical_target.extension().and_then(|e| e.to_str()) == Some("nix")
-            {
-                return true;
+            Self::expand_user_path_lexical(home_dir, trimmed)
+        } else {
+            let repo_canon = fs::canonicalize(&repo_root).unwrap_or_else(|_| repo_root.clone());
+            repo_canon.join(trimmed.trim_start_matches("./"))
+        };
+        let exp_str = expanded.to_string_lossy();
+        if Self::classify_path_zone(&exp_str) == SafetyZone::BlackForbidden
+            || Self::is_sensitive_user_path(&exp_str)
+            || expanded
+                .components()
+                .any(|c| matches!(c, Component::ParentDir))
+        {
+            return false;
+        }
+        let lex_roots = Self::declarative_allowlist_roots(home_dir, false);
+        if !Self::matches_declarative_allowlist(&expanded, &lex_roots) {
+            return false;
+        }
+        // If the file (or its parent) exists on disk, also verify canonical target (blocks symlink escapes).
+        if expanded.exists() {
+            return Self::is_allowed_declarative_mutation_target(home_dir, &exp_str);
+        }
+        if let Some(parent) = expanded.parent() {
+            if let Ok(canon_parent) = fs::canonicalize(parent) {
+                if let Some(fname) = expanded.file_name() {
+                    let resolved = canon_parent.join(fname);
+                    let res_str = resolved.to_string_lossy();
+                    if Self::classify_path_zone(&res_str) == SafetyZone::BlackForbidden
+                        || Self::is_sensitive_user_path(&res_str)
+                    {
+                        return false;
+                    }
+                    let canon_roots = Self::declarative_allowlist_roots(home_dir, true);
+                    return Self::matches_declarative_allowlist(&resolved, &canon_roots);
+                }
             }
         }
-        [
-            allowed_personal_nix,
-            allowed_repo_personal_nix,
-            allowed_pkg,
-            allowed_net,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|p| p == canonical_target)
+        true
     }
 
     /// Transparent Nix AST & balanced delimiter check (< 1 ms).

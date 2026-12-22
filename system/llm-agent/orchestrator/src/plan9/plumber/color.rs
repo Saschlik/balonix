@@ -19,6 +19,9 @@ pub struct ColorAnalysis {
 pub fn parse_color(input: &str) -> Option<ColorAnalysis> {
     let s = input.trim();
     let (r, g, b) = if let Some(hex) = s.strip_prefix('#') {
+        if !hex.is_ascii() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
         match hex.len() {
             3 => {
                 let r = u8::from_str_radix(&hex[0..1], 16).ok()? * 17;

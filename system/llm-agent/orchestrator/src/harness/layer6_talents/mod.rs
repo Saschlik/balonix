@@ -1,6 +1,6 @@
 //! Layer 6: OS Tool-Execution & IPC (Die „Begabungen / Talente“ in Rust)
 //!
-//! - Developer-owned `trait Talent` compiled in Rust (no self-mutating AI spaghetti scripts).
+//! - Developer-owned Rust talents & declarative `talents.d` recipes (no self-mutating AI spaghetti scripts).
 //! - Atomic Multi-File Bundled Transactions (`BundledTransactionDiff`): Combines multiple
 //!   declarative changes into ONE unified TL;DR Disclaimer-Card with collapsed diffs by default.
 //! - Focus-Aware Execution: Automatically receives the active Niri `FocusedWindowContext`.
@@ -69,12 +69,6 @@ pub struct TalentDescriptor {
     pub tool_signatures: Vec<String>,
     pub safety_zone: SafetyZone,
     pub semantic_keywords: Vec<String>,
-}
-
-/// Core Rust Trait for all BalonixOS Talents (Begabungen).
-#[allow(dead_code)]
-pub trait Talent {
-    fn descriptor(&self) -> TalentDescriptor;
 }
 
 pub struct TalentRegistry;

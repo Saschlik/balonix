@@ -194,6 +194,21 @@ fn parse_wpctl_inspect_id(inspect_out: &str) -> Option<u64> {
     None
 }
 
+/// Wählt das nächste PipeWire-Gerät; bei unbekanntem aktuellem Gerät wird
+/// das **erste** Gerät gewählt (statt es durch `unwrap_or(0) + 1` zu überspringen).
+pub(crate) fn pick_next_pw_endpoint(
+    endpoints: &[PwEndpoint],
+    current_id: Option<u64>,
+) -> Option<&PwEndpoint> {
+    if endpoints.is_empty() {
+        return None;
+    }
+    match current_id.and_then(|cid| endpoints.iter().position(|e| e.id == cid)) {
+        Some(idx) => Some(&endpoints[(idx + 1) % endpoints.len()]),
+        None => Some(&endpoints[0]),
+    }
+}
+
 fn cycle_pw_default(
     media_class: &str,
     wpctl_alias: &str,
@@ -224,10 +239,8 @@ fn cycle_pw_default(
         .ok()
         .and_then(|txt| parse_wpctl_inspect_id(&txt));
 
-    let cur_idx = current_id
-        .and_then(|cid| endpoints.iter().position(|e| e.id == cid))
-        .unwrap_or(0);
-    let next = &endpoints[(cur_idx + 1) % endpoints.len()];
+    let next = pick_next_pw_endpoint(&endpoints, current_id)
+        .ok_or_else(|| format!("Keine aktiven {} in PipeWire gefunden.", kind_label))?;
 
     run_wpctl(&["set-default", &next.id.to_string()])?;
     Ok(format!(
@@ -483,10 +496,14 @@ fn execute_list_windows() -> Result<String, String> {
         .args(["msg", "-j", "windows"])
         .output()
         .map_err(|e| format!("niri msg windows fehlgeschlagen: {}", e))?;
+    if !wins.status.success() {
+        return Err("Niri-Fensterliste konnte nicht über IPC abgefragt werden.".to_string());
+    }
     let ws = Command::new(&niri_bin)
         .args(["msg", "-j", "workspaces"])
         .output()
-        .ok();
+        .ok()
+        .filter(|o| o.status.success());
     let wins_str = String::from_utf8_lossy(&wins.stdout);
     let ws_str = ws
         .as_ref()
@@ -753,11 +770,12 @@ pub fn execute_vector_os_action(
                 "Mikrofon-Stummschaltung",
             );
             run_wpctl(&["set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])?;
-            let st = run_wpctl(&["get-volume", "@DEFAULT_AUDIO_SOURCE@"]).unwrap_or_default();
-            if st.contains("MUTED") {
-                Ok("🔇 Mikrofon stummgeschaltet.".to_string())
-            } else {
-                Ok("🎙️ Mikrofon wieder aktiv.".to_string())
+            match run_wpctl(&["get-volume", "@DEFAULT_AUDIO_SOURCE@"]) {
+                Ok(st) if st.contains("MUTED") => Ok("🔇 Mikrofon stummgeschaltet.".to_string()),
+                Ok(_) => Ok("🎙️ Mikrofon wieder aktiv.".to_string()),
+                Err(_) => {
+                    Ok("✓ Mikrofon-Stummschaltung umgeschaltet (Status nicht lesbar).".to_string())
+                }
             }
         }
         "pw.mic_mute_on" => {
@@ -778,11 +796,12 @@ pub fn execute_vector_os_action(
                 "Audio-Ausgabe stumm/aktiv geschaltet",
             );
             run_wpctl(&["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])?;
-            let st = run_wpctl(&["get-volume", "@DEFAULT_AUDIO_SINK@"]).unwrap_or_default();
-            if st.contains("MUTED") {
-                Ok("🔇 Audio-Ausgabe stummgeschaltet.".to_string())
-            } else {
-                Ok("🔊 Audio-Ausgabe wieder aktiv.".to_string())
+            match run_wpctl(&["get-volume", "@DEFAULT_AUDIO_SINK@"]) {
+                Ok(st) if st.contains("MUTED") => {
+                    Ok("🔇 Audio-Ausgabe stummgeschaltet.".to_string())
+                }
+                Ok(_) => Ok("🔊 Audio-Ausgabe wieder aktiv.".to_string()),
+                Err(_) => Ok("✓ Audio-Ausgabe umgeschaltet (Status nicht lesbar).".to_string()),
             }
         }
         "pw.cycle_sink" => cycle_pw_default("Audio/Sink", "@DEFAULT_AUDIO_SINK@", "Ausgabegerät"),

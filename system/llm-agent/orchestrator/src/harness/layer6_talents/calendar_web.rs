@@ -249,6 +249,39 @@ impl CalendarWebIntent {
     }
 }
 
+/// Extrahiert `(host, port)` aus einer bereits validierten `http(s)://`-URL für DNS-Pinning.
+pub(crate) fn parse_url_host_port(url: &str) -> Option<(String, u16)> {
+    let (default_port, rest) = if let Some(r) = url.strip_prefix("https://") {
+        (443u16, r)
+    } else {
+        let r = url.strip_prefix("http://")?;
+        (80u16, r)
+    };
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    if let Some(after_open) = authority.strip_prefix('[') {
+        let (host, tail) = after_open.split_once(']')?;
+        if host.is_empty() {
+            return None;
+        }
+        let port = if let Some(p_str) = tail.strip_prefix(':') {
+            p_str.parse::<u16>().ok()?
+        } else if tail.is_empty() {
+            default_port
+        } else {
+            return None;
+        };
+        return Some((host.to_string(), port));
+    }
+    match authority.split_once(':') {
+        Some((host, p_str)) if !host.is_empty() => Some((host.to_string(), p_str.parse().ok()?)),
+        None => Some((authority.to_string(), default_port)),
+        _ => None,
+    }
+}
+
 /// Führt `CalendarWebIntent` aus.
 pub fn execute_calendar_web_intent(
     home_dir: &str,
@@ -488,18 +521,23 @@ pub fn execute_calendar_web_intent(
         }
         CalendarWebIntent::WebRead(raw_url) => {
             let safe_url = SafetyCage::validate_public_web_url(raw_url)?;
-            let extractor = "import sys, urllib.request, urllib.parse, socket, ipaddress, re, html\n\
+            let (host, port) = parse_url_host_port(&safe_url)
+                .ok_or_else(|| format!("Ungültige URL-Struktur: {}", safe_url))?;
+            // DNS-Rebinding-Schutz: Host in Rust auflösen, gegen SSRF prüfen und IP an Python pinnen.
+            let pinned_addrs = SafetyCage::validate_resolved_ips(&host, port)?;
+            let pinned_ip = pinned_addrs[0].ip().to_string();
+            let extractor = "import sys, urllib.request, socket, ipaddress, re, html\n\
                 class NoRedirect(urllib.request.HTTPRedirectHandler):\n\
                     def redirect_request(self, req, fp, code, msg, headers, newurl):\n\
                         raise urllib.error.HTTPError(newurl, code, 'Redirects blocked (SSRF guard)', headers, fp)\n\
-                url = sys.argv[1]\n\
-                parsed = urllib.parse.urlparse(url)\n\
-                host = parsed.hostname or ''\n\
-                port = parsed.port or (443 if parsed.scheme == 'https' else 80)\n\
-                for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM):\n\
-                    ip = ipaddress.ip_address(info[4][0].split('%')[0])\n\
-                    if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:\n\
-                        raise RuntimeError(f'SSRF IP blocked: {ip}')\n\
+                url, pinned_ip, pinned_port = sys.argv[1], sys.argv[2], int(sys.argv[3])\n\
+                ip = ipaddress.ip_address(pinned_ip.split('%')[0])\n\
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:\n\
+                    raise RuntimeError(f'SSRF IP blocked: {ip}')\n\
+                _orig_conn = socket.create_connection\n\
+                def _pinned_conn(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None):\n\
+                    return _orig_conn((pinned_ip, pinned_port), timeout=timeout, source_address=source_address)\n\
+                socket.create_connection = _pinned_conn\n\
                 opener = urllib.request.build_opener(NoRedirect())\n\
                 req = urllib.request.Request(url, headers={'User-Agent': 'BalonixOS/1.0'})\n\
                 with opener.open(req, timeout=8) as r:\n\
@@ -508,7 +546,7 @@ pub fn execute_calendar_web_intent(
                 txt = html.unescape(re.sub(r'<[^>]+>', ' ', raw))\n\
                 print(re.sub(r'\\s+', ' ', txt).strip())";
             let out = Command::new(&py)
-                .args(["-c", extractor, &safe_url])
+                .args(["-c", extractor, &safe_url, &pinned_ip, &port.to_string()])
                 .output()
                 .map_err(|e| format!("Web-Abruf fehlgeschlagen: {}", e))?;
             if !out.status.success() {
@@ -605,5 +643,18 @@ mod tests {
         assert!(SafetyCage::validate_public_web_url("http://localhost/metrics").is_err());
         assert!(SafetyCage::validate_public_web_url("file:///etc/passwd").is_err());
         assert!(SafetyCage::validate_public_web_url("https://nixos.org/manual").is_ok());
+        assert_eq!(
+            parse_url_host_port("https://nixos.org/manual?x=1"),
+            Some(("nixos.org".into(), 443))
+        );
+        assert_eq!(
+            parse_url_host_port("http://example.org:8080/a"),
+            Some(("example.org".into(), 8080))
+        );
+        assert_eq!(
+            parse_url_host_port("https://[2001:db8::1]:8443/"),
+            Some(("2001:db8::1".into(), 8443))
+        );
+        assert_eq!(parse_url_host_port("https://user@nixos.org/"), None);
     }
 }

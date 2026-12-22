@@ -6,10 +6,13 @@
 use crate::harness::layer5_safety::SafetyCage;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::fs::{self, OpenOptions};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(1);
 
 const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "avif", "tiff", "bmp"];
 const MEDIA_EXTS: &[&str] = &[
@@ -179,28 +182,87 @@ pub fn is_supported_target_ext(ext: &str) -> bool {
     IMAGE_EXTS.contains(&low.as_str()) || MEDIA_EXTS.contains(&low.as_str()) || low == "pdf"
 }
 
-/// Erzeugt einen eindeutigen Ausgabepfad neben der Eingabedatei, ohne je ein Original zu überschreiben.
+fn path_occupied(path: &Path) -> bool {
+    // symlink_metadata statt exists(), damit auch kaputte (dangling) Symlinks erkannt werden.
+    fs::symlink_metadata(path).is_ok()
+}
+
+fn format_candidate_name(stem: &str, suffix: &str, target_ext: &str) -> String {
+    if target_ext.is_empty() {
+        format!("{stem}{suffix}")
+    } else {
+        format!("{stem}{suffix}.{target_ext}")
+    }
+}
+
+/// Erzeugt einen eindeutigen Ausgabepfad neben der Eingabedatei, ohne je ein Original
+/// oder einen Symlink zu überschreiben.
 pub fn non_clobbering_output_path(input: &Path, target_ext: &str) -> PathBuf {
     let parent = input.parent().unwrap_or_else(|| Path::new("."));
     let stem = input
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_else(|| "output".to_string());
-    let first = parent.join(format!("{}.{}", stem, target_ext));
-    if !first.exists() {
+    let first = parent.join(format_candidate_name(&stem, "", target_ext));
+    if !path_occupied(&first) {
         return first;
     }
-    let converted = parent.join(format!("{}_converted.{}", stem, target_ext));
-    if !converted.exists() {
+    let converted = parent.join(format_candidate_name(&stem, "_converted", target_ext));
+    if !path_occupied(&converted) {
         return converted;
     }
     for idx in 1..1000 {
-        let candidate = parent.join(format!("{}_converted_{}.{}", stem, idx, target_ext));
-        if !candidate.exists() {
+        let suffix = format!("_converted_{idx}");
+        let candidate = parent.join(format_candidate_name(&stem, &suffix, target_ext));
+        if !path_occupied(&candidate) {
             return candidate;
         }
     }
-    parent.join(format!("{}_converted_out.{}", stem, target_ext))
+    parent.join(format_candidate_name(
+        &stem,
+        &format!("_converted_{}", std::process::id()),
+        target_ext,
+    ))
+}
+
+/// Öffnet atomar eine neue Datei (`O_CREAT | O_EXCL`), ohne bestehende Dateien oder
+/// (dangling) Symlinks jemals zu überschreiben (INV-F03).
+pub(crate) fn open_non_clobbering_file(
+    parent: &Path,
+    stem: &str,
+    target_ext: &str,
+) -> Result<(PathBuf, fs::File), String> {
+    let try_open = |suffix: &str| -> std::io::Result<(PathBuf, fs::File)> {
+        let candidate = parent.join(format_candidate_name(stem, suffix, target_ext));
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&candidate)?;
+        Ok((candidate, file))
+    };
+
+    for suffix in ["", "_1"] {
+        match try_open(suffix) {
+            Ok(res) => return Ok(res),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Ausgabedatei konnte nicht erstellt werden: {e}")),
+        }
+    }
+    for idx in 2..1000 {
+        let suffix = format!("_{idx}");
+        match try_open(&suffix) {
+            Ok(res) => return Ok(res),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Ausgabedatei konnte nicht erstellt werden: {e}")),
+        }
+    }
+    let fallback = format!(
+        "_{}_{}",
+        std::process::id(),
+        TMP_SEQ.fetch_add(1, Ordering::Relaxed)
+    );
+    try_open(&fallback).map_err(|e| format!("Ausgabedatei konnte nicht erstellt werden: {e}"))
 }
 
 /// Klassifiziert reguläre Dateien generisch anhand ihrer Endung in saubere Ziel-Ordner.
@@ -374,7 +436,8 @@ fn convert_single_media_file(
     max_width: Option<u32>,
     max_mb: Option<u32>,
 ) -> Result<PathBuf, String> {
-    let safe_out = non_clobbering_output_path(safe_in, target_ext);
+    use std::io;
+
     let in_ext = safe_in
         .extension()
         .and_then(|e| e.to_str())
@@ -387,8 +450,23 @@ fn convert_single_media_file(
         .parent()
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| PathBuf::from("/tmp"));
+    let stem = safe_in
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "output".to_string());
 
-    let out = if use_magick {
+    // Atomare Ziel-Reservierung (O_CREAT | O_EXCL): verhindert TOCTOU-Überschreiben und
+    // Symlink-Verfolgung auch bei externen Werkzeugen ohne eigenes O_EXCL (`magick`).
+    let (safe_out, mut final_file) = open_non_clobbering_file(&media_dir, &stem, target_ext)?;
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp_out = media_dir.join(format!(
+        ".balonix_conv_{}_{}.{}",
+        std::process::id(),
+        seq,
+        target_ext
+    ));
+
+    let run_res = if use_magick {
         let magick = crate::harness::resolve_system_bin("magick");
         let tool = if Path::new(&magick).exists() {
             magick
@@ -400,7 +478,7 @@ fn convert_single_media_file(
         if let Some(w) = max_width {
             cmd.args(["-resize", &format!("{}x{}>", w, w)]);
         }
-        cmd.arg(safe_out.to_string_lossy().as_ref());
+        cmd.arg(tmp_out.to_string_lossy().as_ref());
         let profile = crate::harness::layer5_safety::landlock::LandlockProfile {
             workdir: media_dir,
             extra_ro: Vec::new(),
@@ -409,7 +487,7 @@ fn convert_single_media_file(
         };
         crate::harness::layer5_safety::landlock::confine_command(&mut cmd, &profile);
         cmd.output()
-            .map_err(|e| format!("Bildkonvertierung fehlgeschlagen: {}", e))?
+            .map_err(|e| format!("Bildkonvertierung fehlgeschlagen: {}", e))
     } else {
         let ffmpeg = crate::harness::resolve_system_bin("ffmpeg");
         let mut cmd = Command::new(&ffmpeg);
@@ -432,7 +510,7 @@ fn convert_single_media_file(
                 "128k",
             ]);
         }
-        cmd.arg(safe_out.to_string_lossy().as_ref());
+        cmd.arg(tmp_out.to_string_lossy().as_ref());
         let profile = crate::harness::layer5_safety::landlock::LandlockProfile {
             workdir: media_dir,
             extra_ro: Vec::new(),
@@ -441,15 +519,46 @@ fn convert_single_media_file(
         };
         crate::harness::layer5_safety::landlock::confine_command(&mut cmd, &profile);
         cmd.output()
-            .map_err(|e| format!("Medienkonvertierung (`ffmpeg`) fehlgeschlagen: {}", e))?
+            .map_err(|e| format!("Medienkonvertierung (`ffmpeg`) fehlgeschlagen: {}", e))
     };
 
+    let cleanup_fail = |tmp: &Path, dst: &Path, msg: String| -> Result<PathBuf, String> {
+        let _ = fs::remove_file(tmp);
+        let _ = fs::remove_file(dst);
+        Err(msg)
+    };
+
+    let out = match run_res {
+        Ok(o) => o,
+        Err(e) => return cleanup_fail(&tmp_out, &safe_out, e),
+    };
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!(
+        let msg = format!(
             "Konvertierung zu `.{}` fehlgeschlagen: {}",
             target_ext,
             err.lines().last().unwrap_or("Unbekannter Fehler")
+        );
+        return cleanup_fail(&tmp_out, &safe_out, msg);
+    }
+    let mut tmp_file = match OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&tmp_out)
+    {
+        Ok(f) => f,
+        Err(e) => {
+            return cleanup_fail(&tmp_out, &safe_out, format!("Temporäre Ausgabe fehlt: {e}"))
+        }
+    };
+    let copy_res = io::copy(&mut tmp_file, &mut final_file).and_then(|_| final_file.sync_all());
+    drop(tmp_file);
+    drop(final_file);
+    let _ = fs::remove_file(&tmp_out);
+    if let Err(e) = copy_res {
+        let _ = fs::remove_file(&safe_out);
+        return Err(format!(
+            "Konvertierte Ausgabe konnte nicht gesichert werden: {e}"
         ));
     }
     Ok(safe_out)
@@ -625,10 +734,28 @@ pub fn execute_media_tools_intent(
                 moves: applied_moves.clone(),
             };
             if let Ok(json) = serde_json::to_string_pretty(&manifest) {
-                let tmp = manifest_path.with_extension("json.tmp");
-                if fs::write(&tmp, json).is_ok() {
-                    let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-                    let _ = fs::rename(&tmp, &manifest_path);
+                use std::io::Write;
+                let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+                let tmp = manifest_path.with_extension(format!(
+                    "json.{}.{}.tmp",
+                    std::process::id(),
+                    seq
+                ));
+                if let Ok(mut file) = OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&tmp)
+                {
+                    if file.write_all(json.as_bytes()).is_ok() && file.sync_all().is_ok() {
+                        drop(file);
+                        if fs::rename(&tmp, &manifest_path).is_err() {
+                            let _ = fs::remove_file(&tmp);
+                        }
+                    } else {
+                        drop(file);
+                        let _ = fs::remove_file(&tmp);
+                    }
                 }
             }
             Ok(format!(
@@ -648,7 +775,10 @@ pub fn execute_media_tools_intent(
             for mv in manifest.moves.iter().rev() {
                 let src = Path::new(&mv.to);
                 let dst = Path::new(&mv.from);
-                if src.exists() && !dst.exists() && fs::rename(src, dst).is_ok() {
+                let src_is_regular = fs::symlink_metadata(src)
+                    .map(|m| !m.file_type().is_symlink() && m.is_file())
+                    .unwrap_or(false);
+                if src_is_regular && !path_occupied(dst) && fs::rename(src, dst).is_ok() {
                     restored += 1;
                 }
             }
@@ -696,140 +826,5 @@ pub fn execute_media_tools_intent(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_media_convert_and_screenshot() {
-        assert_eq!(
-            MediaToolsIntent::parse_tool("media convert ~/Pictures/raw.png | webp"),
-            Some(MediaToolsIntent::Convert {
-                input_path: "~/Pictures/raw.png".into(),
-                target_ext: "webp".into(),
-            })
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("media convert foo.png | exe"),
-            None
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("screenshot window"),
-            Some(MediaToolsIntent::Screenshot("window".into()))
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("speak stop"),
-            Some(MediaToolsIntent::SpeakStop)
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("stop speak"),
-            Some(MediaToolsIntent::SpeakStop)
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("speak selection"),
-            Some(MediaToolsIntent::SpeakSelection)
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("speak Hallo Welt"),
-            Some(MediaToolsIntent::Speak("Hallo Welt".into()))
-        );
-    }
-
-    #[test]
-    fn avoids_clobbering_existing_output() {
-        let p = Path::new("/tmp/nonexistent_balonix_media_dir/image.png");
-        let out = non_clobbering_output_path(p, "webp");
-        assert!(out.ends_with("image.webp"));
-    }
-
-    #[test]
-    fn parses_batch_and_organize_intents() {
-        assert_eq!(
-            MediaToolsIntent::parse_tool("media batch ~/Pictures/Export | webp max_width=1920"),
-            Some(MediaToolsIntent::BatchConvert {
-                dir_path: "~/Pictures/Export".into(),
-                target_ext: "webp".into(),
-                max_width: Some(1920),
-                max_mb: None,
-            })
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("media batch ~/Videos | mp4 max_mb=10"),
-            Some(MediaToolsIntent::BatchConvert {
-                dir_path: "~/Videos".into(),
-                target_ext: "mp4".into(),
-                max_width: None,
-                max_mb: Some(10),
-            })
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("organize preview ~/Downloads"),
-            Some(MediaToolsIntent::OrganizePreview {
-                dir_path: "~/Downloads".into()
-            })
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("organize apply ~/Downloads"),
-            Some(MediaToolsIntent::OrganizeApply {
-                dir_path: "~/Downloads".into()
-            })
-        );
-        assert_eq!(
-            MediaToolsIntent::parse_tool("organize undo"),
-            Some(MediaToolsIntent::OrganizeUndo)
-        );
-    }
-
-    #[test]
-    fn organize_preview_apply_and_undo_roundtrip() {
-        let tmp = std::env::temp_dir().join(format!("balonix-org-test-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&tmp);
-        let inbox = tmp.join("Inbox");
-        fs::create_dir_all(&inbox).unwrap();
-        fs::write(inbox.join("foto.png"), b"png").unwrap();
-        fs::write(inbox.join("rechnung.pdf"), b"pdf").unwrap();
-        fs::write(inbox.join(".hidden"), b"ignore").unwrap();
-
-        let home = tmp.to_string_lossy().to_string();
-        let inbox_str = inbox.to_string_lossy().to_string();
-
-        // Preview leaves files untouched
-        let preview = execute_media_tools_intent(
-            &home,
-            &MediaToolsIntent::OrganizePreview {
-                dir_path: inbox_str.clone(),
-            },
-        )
-        .unwrap();
-        assert!(preview.contains("Bilder/"));
-        assert!(preview.contains("PDFs/"));
-        assert!(inbox.join("foto.png").exists());
-
-        // Apply moves files cleanly
-        let prev_xdg = std::env::var_os("XDG_DATA_HOME");
-        std::env::set_var("XDG_DATA_HOME", tmp.join("xdg_data"));
-        let applied = execute_media_tools_intent(
-            &home,
-            &MediaToolsIntent::OrganizeApply {
-                dir_path: inbox_str,
-            },
-        )
-        .unwrap();
-        assert!(applied.contains("2 Datei(en)"));
-        assert!(!inbox.join("foto.png").exists());
-        assert!(inbox.join("Bilder/foto.png").exists());
-        assert!(inbox.join("PDFs/rechnung.pdf").exists());
-        assert!(inbox.join(".hidden").exists());
-
-        // Undo restores original locations
-        let undone = execute_media_tools_intent(&home, &MediaToolsIntent::OrganizeUndo).unwrap();
-        assert!(undone.contains("2 Datei(en)"));
-        assert!(inbox.join("foto.png").exists());
-        assert!(inbox.join("rechnung.pdf").exists());
-
-        match prev_xdg {
-            Some(v) => std::env::set_var("XDG_DATA_HOME", v),
-            None => std::env::remove_var("XDG_DATA_HOME"),
-        }
-        let _ = fs::remove_dir_all(&tmp);
-    }
-}
+#[path = "media_tools_tests.rs"]
+mod tests;

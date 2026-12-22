@@ -332,34 +332,70 @@ impl SecureFileHarness {
         Ok(content)
     }
 
-    /// Writes content to a file with strict O_NOFOLLOW protection.
+    /// Writes content to a file with strict O_NOFOLLOW protection (preserves F-90/F-104 umask mode).
     pub fn secure_write(path: &Path, content: &str) -> Result<(), EngineError> {
-        Self::assert_no_symlink(path)?;
+        Self::secure_write_inner(path, content, None, false)
+    }
 
-        // F-69 / F-82: The undo stack is engine-internal state; tools must never write into it.
-        // Specifically guards state/undo_stack or balonix/undo_stack (avoids false positives on user folders).
-        let comps: Vec<String> = path
+    /// Writes content to a file with strict `O_NOFOLLOW` on both leaf and immediate parent
+    /// directory and forces mode `0o600` on newly created files (INV-P06 / INV-P07).
+    pub fn secure_write_private(path: &Path, content: &str) -> Result<(), EngineError> {
+        Self::secure_write_inner(path, content, Some(0o600), true)
+    }
+
+    fn is_undo_stack_path(p: &Path) -> bool {
+        let comps: Vec<String> = p
             .components()
             .map(|c| c.as_os_str().to_string_lossy().to_string())
             .collect();
-        let touches_undo_stack = comps
+        comps
             .windows(2)
-            .any(|w| (w[0] == "state" || w[0] == "balonix") && w[1] == "undo_stack");
-        let mut canonical_touches_undo = false;
-        if let Some(parent) = path.parent() {
-            if let Ok(canonical) = parent.canonicalize() {
-                let canon_comps: Vec<String> = canonical
-                    .components()
-                    .map(|c| c.as_os_str().to_string_lossy().to_string())
-                    .collect();
-                canonical_touches_undo = canon_comps
-                    .windows(2)
-                    .any(|w| (w[0] == "state" || w[0] == "balonix") && w[1] == "undo_stack");
-            }
-        }
-        if touches_undo_stack || canonical_touches_undo {
+            .any(|w| (w[0] == "state" || w[0] == "balonix") && w[1] == "undo_stack")
+    }
+
+    fn secure_write_inner(
+        path: &Path,
+        content: &str,
+        new_file_mode: Option<u32>,
+        nofollow_parent: bool,
+    ) -> Result<(), EngineError> {
+        Self::assert_no_symlink(path)?;
+
+        // F-69 / F-82: The undo stack is engine-internal state; tools must never write into it.
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let dir_flags = libc::O_DIRECTORY
+            | libc::O_CLOEXEC
+            | if nofollow_parent { libc::O_NOFOLLOW } else { 0 };
+        let parent_fd = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(dir_flags)
+            .open(parent)
+            .map_err(|e| {
+                if e.raw_os_error() == Some(libc::ELOOP) {
+                    EngineError::Safety(format!(
+                        "O_NOFOLLOW blocked symlink parent directory on '{}'",
+                        parent.display()
+                    ))
+                } else {
+                    EngineError::Io(e)
+                }
+            })?;
+        // Verify the kernel-resolved true parent path via /proc/self/fd (pure safe Rust).
+        let resolved_parent =
+            crate::harness::layer5_safety::state_io::resolve_dir_fd_path(&parent_fd)
+                .map_err(EngineError::Io)?;
+        let resolved_str = resolved_parent.to_string_lossy();
+        if Self::is_undo_stack_path(path)
+            || Self::is_undo_stack_path(&resolved_parent)
+            || crate::harness::layer5_safety::SafetyCage::classify_path_zone(&resolved_str)
+                == crate::harness::layer5_safety::SafetyZone::BlackForbidden
+            || crate::harness::layer5_safety::SafetyCage::is_sensitive_user_path(&resolved_str)
+        {
             return Err(EngineError::Safety(format!(
-                "Blocked write: '{}' lies inside the protected undo store.",
+                "Blocked write: '{}' resolves into a protected zone.",
                 path.display()
             )));
         }
@@ -381,18 +417,14 @@ impl SecureFileHarness {
             }
         }
 
-        // F-83 & F-107: Write via temporary file + atomic rename in the same directory.
-        // Even if hardlinks to `path` exist or are created concurrently during write,
-        // the atomic rename replaces the dentry to point to the new inode without
-        // modifying any other alias pointing to the old inode.
-        // F-107: Monotonic sequence counter + retry loop prevents EEXIST collisions under high thread concurrency.
         static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let parent = path.parent().unwrap_or_else(|| Path::new("."));
-        let base_mode = if content.starts_with("#!") {
-            0o777
-        } else {
-            0o666
-        };
+        let base_mode = new_file_mode.unwrap_or_else(|| {
+            if content.starts_with("#!") {
+                0o777
+            } else {
+                0o666
+            }
+        });
 
         use std::os::unix::fs::OpenOptionsExt;
         let mut file = None;
@@ -444,7 +476,7 @@ impl SecureFileHarness {
         use std::io::Write;
         if let Err(e) = file
             .write_all(content.as_bytes())
-            .and_then(|_| file.flush())
+            .and_then(|_| file.sync_all())
         {
             let _ = std::fs::remove_file(&tmp_path);
             return Err(EngineError::Io(e));
@@ -598,11 +630,16 @@ impl ToolHarness for FileIoBridge {
                     ))
                 }
             };
-            let path = std::path::Path::new(path_str);
 
+            let home = crate::harness::layer8_ipc::HarnessIpcController::resolve_home_dir();
             match action {
                 "read" => {
-                    let content = SecureFileHarness::secure_read(path)?;
+                    let resolved =
+                        crate::harness::layer5_safety::SafetyCage::resolve_safe_user_path(
+                            &home, path_str, true,
+                        )
+                        .map_err(EngineError::Safety)?;
+                    let content = SecureFileHarness::secure_read(&resolved)?;
                     Ok(ToolOutput {
                         success: true,
                         title: format!("Read File: {}", path_str),
@@ -612,19 +649,42 @@ impl ToolHarness for FileIoBridge {
                     })
                 }
                 "write" => {
+                    use crate::harness::layer5_safety::SafetyCage;
                     let content = params.get("content").and_then(|v| v.as_str()).unwrap_or("");
-                    let home = crate::harness::layer8_ipc::HarnessIpcController::resolve_home_dir();
+                    let resolved = SafetyCage::resolve_safe_user_path(&home, path_str, false)
+                        .map_err(EngineError::Safety)?;
+                    let expanded = SafetyCage::expand_user_path_lexical(&home, path_str);
+                    if SafetyCage::is_forbidden_user_write_target(
+                        &home,
+                        &resolved.to_string_lossy(),
+                    ) || SafetyCage::has_symlink_ancestor_under(&home, &expanded)
+                    {
+                        return Err(EngineError::Safety(format!(
+                            "Blocked write: '{}' lies outside the allowed user write-fence.",
+                            path_str
+                        )));
+                    }
                     let undo_mgr = crate::harness::layer5_safety::ZeroCostUndoManager::new(&home);
                     // Immer ein Undo-Punkt: bestehende Dateien werden gesnapshottet,
                     // neu angelegte als "created" gemerkt (Undo löscht sie wieder).
-                    if path.exists() {
+                    let exists_non_symlink = match std::fs::symlink_metadata(&resolved) {
+                        Ok(m) if m.file_type().is_symlink() => {
+                            return Err(EngineError::Safety(format!(
+                                "Blocked write: '{}' is a symbolic link.",
+                                path_str
+                            )));
+                        }
+                        Ok(_) => true,
+                        Err(_) => false,
+                    };
+                    if exists_non_symlink {
                         undo_mgr
                             .create_snapshot(
                                 &format!(
                                     "Pre-write snapshot before file_io write on {}",
-                                    path.display()
+                                    resolved.display()
                                 ),
-                                std::slice::from_ref(&path.to_path_buf()),
+                                std::slice::from_ref(&resolved),
                             )
                             .map_err(|e| {
                                 EngineError::Safety(format!(
@@ -633,14 +693,13 @@ impl ToolHarness for FileIoBridge {
                                 ))
                             })?;
                     } else {
-                        let created = path.to_path_buf();
                         undo_mgr
                             .record_created_paths(
                                 &format!(
                                     "Pre-write marker for new file_io file {}",
-                                    path.display()
+                                    resolved.display()
                                 ),
-                                std::slice::from_ref(&created),
+                                std::slice::from_ref(&resolved),
                             )
                             .map_err(|e| {
                                 EngineError::Safety(format!(
@@ -649,7 +708,7 @@ impl ToolHarness for FileIoBridge {
                                 ))
                             })?;
                     }
-                    SecureFileHarness::secure_write(path, content)?;
+                    SecureFileHarness::secure_write_private(&resolved, content)?;
                     Ok(ToolOutput {
                         success: true,
                         title: format!("Write File: {}", path_str),

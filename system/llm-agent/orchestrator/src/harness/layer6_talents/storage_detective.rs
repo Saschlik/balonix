@@ -145,6 +145,79 @@ pub fn find_exact_duplicates(dir: &Path) -> Result<Vec<(u64, Vec<PathBuf>)>, Str
     Ok(dup_groups)
 }
 
+fn create_unique_dir(parent: &Path, stem: &str) -> Result<PathBuf, String> {
+    let first = parent.join(format!("{stem}_extracted"));
+    match fs::create_dir(&first) {
+        Ok(()) => return Ok(first),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(format!("Zielordner konnte nicht erstellt werden: {e}")),
+    }
+    for idx in 1..1000 {
+        let candidate = parent.join(format!("{stem}_extracted_{}_{}", std::process::id(), idx));
+        match fs::create_dir(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Zielordner konnte nicht erstellt werden: {e}")),
+        }
+    }
+    Err("Kein eindeutiger Zielordner für das Entpacken verfügbar.".to_string())
+}
+
+/// Prüft `tar -tvf`-Ausgabe streng (INV-F01): erlaubt ausschließlich reguläre Dateien (`-`)
+/// und Verzeichnisse (`d`) mit sicheren relativen Pfaden (keine Symlinks, Hardlinks, Devices, FIFOs).
+pub(crate) fn validate_tar_verbose_listing(listing: &str) -> Result<(), String> {
+    for line in listing.lines() {
+        let trimmed = line.trim_end();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some(kind) = trimmed.chars().next() else {
+            continue;
+        };
+        if !matches!(kind, '-' | 'd') {
+            return Err(format!(
+                "🛡️ Unsicherer Archiv-Eintrag blockiert (Typ `{kind}`): `{trimmed}`"
+            ));
+        }
+        let mut rest = trimmed;
+        for _ in 0..5 {
+            rest = rest.trim_start();
+            let Some(ws_pos) = rest.find(char::is_whitespace) else {
+                return Err(format!(
+                    "🛡️ Unerwartetes tar-Listenformat blockiert: `{trimmed}`"
+                ));
+            };
+            rest = &rest[ws_pos..];
+        }
+        let member = rest.trim_start();
+        if !is_safe_archive_member_path(member) {
+            return Err(format!(
+                "🛡️ Path-Traversal blockiert! Unsicherer Archiv-Pfad: `{member}`"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Prüft `unzip -Z -l` / `zipinfo`-Ausgabe auf Symlinks (Dateityp `l`) und Zip-Slip.
+pub(crate) fn validate_zip_verbose_listing(listing: &str) -> Result<(), String> {
+    for line in listing.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty()
+            || trimmed.starts_with("Archive:")
+            || trimmed.ends_with("uncompressed")
+            || trimmed.contains(" bytes uncompressed")
+        {
+            continue;
+        }
+        let first_tok = trimmed.split_whitespace().next().unwrap_or("");
+        if first_tok.starts_with('l') || first_tok.starts_with('L') {
+            return Err(format!("🛡️ Symlink im ZIP-Archiv blockiert: `{trimmed}`"));
+        }
+    }
+    Ok(())
+}
+
 /// Zip-Slip-Schutz: blockiert `..`, führende Slashes, Backslashes und NUL-Bytes.
 pub fn is_safe_archive_member_path(member: &str) -> bool {
     let trimmed = member.trim();
@@ -368,7 +441,7 @@ pub fn execute_storage_detective_intent(
                 let ok = if Path::new(&zip_bin).exists() {
                     Command::new(&zip_bin)
                         .current_dir(&parent)
-                        .args(["-r", out_path.to_string_lossy().as_ref(), &name])
+                        .args(["-r", out_path.to_string_lossy().as_ref(), "--", &name])
                         .output()
                         .map(|o| o.status.success())
                         .unwrap_or(false)
@@ -381,6 +454,7 @@ pub fn execute_storage_detective_intent(
                             "zipfile",
                             "-c",
                             out_path.to_string_lossy().as_ref(),
+                            "--",
                             &name,
                         ])
                         .output()
@@ -398,7 +472,13 @@ pub fn execute_storage_detective_intent(
             let tar = crate::harness::resolve_system_bin("tar");
             let out = Command::new(&tar)
                 .current_dir(&parent)
-                .args(["--zstd", "-cf", out_path.to_string_lossy().as_ref(), &name])
+                .args([
+                    "--zstd",
+                    "-cf",
+                    out_path.to_string_lossy().as_ref(),
+                    "--",
+                    &name,
+                ])
                 .output()
                 .map_err(|e| format!("`tar` Fehler: {}", e))?;
             if !out.status.success() {
@@ -425,16 +505,12 @@ pub fn execute_storage_detective_intent(
                 .trim_end_matches(".tar")
                 .trim_end_matches(".zip")
                 .to_string();
-            let mut out_dir = parent.join(format!("{}_extracted", stem));
-            if out_dir.exists() {
-                out_dir = parent.join(format!("{}_extracted_{}", stem, std::process::id()));
-            }
 
             let low_name = safe_arc.to_string_lossy().to_lowercase();
             if low_name.ends_with(".zip") {
                 let unzip = crate::harness::resolve_system_bin("unzip");
                 let list_out = Command::new(&unzip)
-                    .args(["-Z1", safe_arc.to_string_lossy().as_ref()])
+                    .args(["-Z1", "--", safe_arc.to_string_lossy().as_ref()])
                     .output()
                     .map_err(|e| format!("`unzip` Fehler: {}", e))?;
                 if !list_out.status.success() {
@@ -448,10 +524,20 @@ pub fn execute_storage_detective_intent(
                         ));
                     }
                 }
-                fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+                let meta_out = Command::new(&unzip)
+                    .args(["-Z", "--", safe_arc.to_string_lossy().as_ref()])
+                    .output()
+                    .map_err(|e| format!("`unzip` Fehler: {}", e))?;
+                if !meta_out.status.success() {
+                    return Err("ZIP-Metadaten konnten nicht geprüft werden.".to_string());
+                }
+                validate_zip_verbose_listing(&String::from_utf8_lossy(&meta_out.stdout))?;
+                let out_dir = create_unique_dir(&parent, &stem)?;
                 let ex_out = Command::new(&unzip)
                     .args([
                         "-q",
+                        "-n",
+                        "--",
                         safe_arc.to_string_lossy().as_ref(),
                         "-d",
                         out_dir.to_string_lossy().as_ref(),
@@ -466,27 +552,27 @@ pub fn execute_storage_detective_intent(
 
             let tar = crate::harness::resolve_system_bin("tar");
             let list_out = Command::new(&tar)
-                .args(["-tf", safe_arc.to_string_lossy().as_ref()])
+                .args([
+                    "--quoting-style=literal",
+                    "-tvf",
+                    safe_arc.to_string_lossy().as_ref(),
+                ])
                 .output()
                 .map_err(|e| format!("`tar` Fehler: {}", e))?;
             if !list_out.status.success() {
-                return Err("Archivinhalt konnte mit `tar -tf` nicht geprüft werden.".to_string());
+                return Err("Archivinhalt konnte mit `tar -tvf` nicht geprüft werden.".to_string());
             }
-            for entry in String::from_utf8_lossy(&list_out.stdout).lines() {
-                if !entry.trim().is_empty() && !is_safe_archive_member_path(entry) {
-                    return Err(format!(
-                        "🛡️ Path-Traversal blockiert! Unsicherer Archiv-Pfad: `{}`",
-                        entry
-                    ));
-                }
-            }
-            fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+            validate_tar_verbose_listing(&String::from_utf8_lossy(&list_out.stdout))?;
+            let out_dir = create_unique_dir(&parent, &stem)?;
             let ex_out = Command::new(&tar)
                 .args([
-                    "-xf",
-                    safe_arc.to_string_lossy().as_ref(),
+                    "--no-same-owner",
+                    "--no-same-permissions",
+                    "--keep-old-files",
                     "-C",
                     out_dir.to_string_lossy().as_ref(),
+                    "-xf",
+                    safe_arc.to_string_lossy().as_ref(),
                 ])
                 .output()
                 .map_err(|e| format!("`tar` Fehler: {}", e))?;
@@ -508,6 +594,69 @@ mod tests {
         assert!(!is_safe_archive_member_path("../../etc/passwd"));
         assert!(!is_safe_archive_member_path("/etc/shadow"));
         assert!(!is_safe_archive_member_path("foo\\..\\bar"));
+    }
+
+    #[test]
+    fn archive_listing_guards_reject_links_devices_and_traversal() {
+        let safe_tar = "\
+drwxr-xr-x user/users 0 2026-01-01 12:00 assets/
+-rw-r--r-- user/users 42 2026-01-01 12:00 assets/logo.png\n";
+        assert!(validate_tar_verbose_listing(safe_tar).is_ok());
+
+        for bad_line in [
+            "lrwxrwxrwx user/users 0 2026-01-01 12:00 link -> /etc/passwd",
+            "hrw-r--r-- user/users 0 2026-01-01 12:00 hard link to ../secret",
+            "crw-r--r-- root/root 1,3 2026-01-01 12:00 dev/null",
+            "prw-r--r-- user/users 0 2026-01-01 12:00 pipe",
+            "-rw-r--r-- user/users 10 2026-01-01 12:00 ../../evil",
+            "-rw-r--r-- user/users 10 2026-01-01 12:00 /abs/evil",
+        ] {
+            assert!(
+                validate_tar_verbose_listing(bad_line).is_err(),
+                "expected rejection for: {bad_line}"
+            );
+        }
+
+        assert!(validate_zip_verbose_listing(
+            "-rw-r--r-- 3.0 unx 10 tx defN 26-Jan-01 12:00 a.txt"
+        )
+        .is_ok());
+        assert!(
+            validate_zip_verbose_listing("lrwxrwxrwx 3.0 unx 10 tx stor 26-Jan-01 12:00 link")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn unpack_blocks_symlink_tar_archive_in_temp_dir() {
+        let tar = crate::harness::resolve_system_bin("tar");
+        if !Path::new(&tar).exists() {
+            return;
+        }
+        let tmp = std::env::temp_dir().join(format!("balonix-tar-sym-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let src = tmp.join("src");
+        fs::create_dir_all(&src).unwrap();
+        let target_dir = tmp.join("outside");
+        fs::create_dir_all(&target_dir).unwrap();
+        std::os::unix::fs::symlink(&target_dir, src.join("link")).unwrap();
+        let arc = tmp.join("evil.tar");
+        let status = Command::new(&tar)
+            .current_dir(&src)
+            .args(["-cf", arc.to_string_lossy().as_ref(), "--", "link"])
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let err = execute_storage_detective_intent(
+            tmp.to_string_lossy().as_ref(),
+            &StorageDetectiveIntent::Unpack {
+                archive_path: arc.to_string_lossy().to_string(),
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("Unsicherer Archiv-Eintrag"), "{err}");
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]

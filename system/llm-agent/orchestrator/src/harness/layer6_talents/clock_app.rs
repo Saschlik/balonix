@@ -121,12 +121,23 @@ fn format_hms(secs: u64) -> String {
     }
 }
 
-pub(crate) fn parse_duration_tokens(raw: &str) -> Option<(u64, String)> {
+const MAX_TIMER_SECS: u64 = 86_400;
+
+fn parse_duration_number(raw: &str) -> Option<f64> {
+    let norm = raw.replace(',', ".");
+    if norm.is_empty() || !norm.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    let val = norm.parse::<f64>().ok()?;
+    (val.is_finite() && val >= 0.0).then_some(val)
+}
+
+pub(crate) fn parse_duration_tokens_checked(raw: &str) -> Option<Result<(u64, String), String>> {
     let tokens: Vec<&str> = raw.split_whitespace().collect();
     if tokens.is_empty() {
         return None;
     }
-    let mut total_secs: u64 = 0;
+    let mut total_secs: f64 = 0.0;
     let mut consumed = 0usize;
 
     let mut i = 0usize;
@@ -134,7 +145,7 @@ pub(crate) fn parse_duration_tokens(raw: &str) -> Option<(u64, String)> {
         let tok = tokens[i].to_lowercase();
         let next_tok = tokens.get(i + 1).map(|s| s.to_lowercase());
 
-        if total_secs > 0
+        if total_secs > 0.0
             && matches!(tok.as_str(), "und" | "and")
             && next_tok
                 .as_deref()
@@ -144,19 +155,19 @@ pub(crate) fn parse_duration_tokens(raw: &str) -> Option<(u64, String)> {
             continue;
         }
 
-        // Compound form e.g. "10m", "30s", "2h", "15min"
-        let split_idx = tok.find(|c: char| !c.is_ascii_digit());
+        // Compound form e.g. "10m", "30s", "2h", "1,5h", "15min"
+        let split_idx = tok.find(|c: char| !c.is_ascii_digit() && c != ',' && c != '.');
         if let Some(idx) = split_idx {
             if idx > 0 {
-                let num = tok[..idx].parse::<u64>().ok()?;
+                let num = parse_duration_number(&tok[..idx])?;
                 let unit = &tok[idx..];
                 let mult = match unit {
-                    "s" | "sek" | "sec" | "sekunde" | "sekunden" | "seconds" => 1,
-                    "m" | "min" | "minute" | "minuten" | "minutes" => 60,
-                    "h" | "std" | "hr" | "stunde" | "stunden" | "hour" | "hours" => 3600,
+                    "s" | "sek" | "sec" | "sekunde" | "sekunden" | "seconds" => 1.0,
+                    "m" | "min" | "minute" | "minuten" | "minutes" => 60.0,
+                    "h" | "std" | "hr" | "stunde" | "stunden" | "hour" | "hours" => 3600.0,
                     _ => break,
                 };
-                total_secs = total_secs.saturating_add(num.saturating_mul(mult));
+                total_secs += num * mult;
                 consumed = i + 1;
                 i += 1;
                 continue;
@@ -164,24 +175,24 @@ pub(crate) fn parse_duration_tokens(raw: &str) -> Option<(u64, String)> {
             break;
         }
 
-        // Pure integer followed by unit token or alone (= minutes)
-        if let Ok(num) = tok.parse::<u64>() {
+        // Integer or decimal ("1,5", "1.5") followed by unit token or alone (= minutes)
+        if let Some(num) = parse_duration_number(&tok) {
             if let Some(u) = next_tok.as_deref() {
                 let mult_opt = match u.trim_end_matches('.') {
-                    "s" | "sek" | "sec" | "sekunde" | "sekunden" | "seconds" => Some(1),
-                    "m" | "min" | "minute" | "minuten" | "minutes" => Some(60),
-                    "h" | "std" | "hr" | "stunde" | "stunden" | "hour" | "hours" => Some(3600),
+                    "s" | "sek" | "sec" | "sekunde" | "sekunden" | "seconds" => Some(1.0),
+                    "m" | "min" | "minute" | "minuten" | "minutes" => Some(60.0),
+                    "h" | "std" | "hr" | "stunde" | "stunden" | "hour" | "hours" => Some(3600.0),
                     _ => None,
                 };
                 if let Some(mult) = mult_opt {
-                    total_secs = total_secs.saturating_add(num.saturating_mul(mult));
+                    total_secs += num * mult;
                     consumed = i + 2;
                     i += 2;
                     continue;
                 }
             }
-            if total_secs == 0 {
-                total_secs = num.saturating_mul(60);
+            if total_secs == 0.0 {
+                total_secs = num * 60.0;
                 consumed = i + 1;
                 break;
             }
@@ -191,12 +202,25 @@ pub(crate) fn parse_duration_tokens(raw: &str) -> Option<(u64, String)> {
         break;
     }
 
-    if total_secs == 0 || consumed == 0 {
+    if consumed == 0 || !total_secs.is_finite() {
         return None;
     }
-    let clamped = total_secs.clamp(1, 86_400);
+    let rounded = total_secs.round();
+    if rounded < 1.0 {
+        return None;
+    }
+    if rounded > MAX_TIMER_SECS as f64 {
+        return Some(Err(
+            "Timer-Dauer darf maximal 24 Stunden (86400 Sekunden) betragen.".to_string(),
+        ));
+    }
+    let secs = rounded as u64;
     let label = tokens[consumed..].join(" ").trim().to_string();
-    Some((clamped, label))
+    Some(Ok((secs, label)))
+}
+
+pub(crate) fn parse_duration_tokens(raw: &str) -> Option<(u64, String)> {
+    parse_duration_tokens_checked(raw).and_then(Result::ok)
 }
 
 pub(crate) fn parse_hh_mm(tok: &str) -> Option<(u8, u8)> {
@@ -240,17 +264,17 @@ impl ClockAppIntent {
         let tail = parts.next().unwrap_or("").trim();
 
         match sub.as_str() {
-            "timer" | "countdown" => {
-                let Some((duration_secs, label)) = parse_duration_tokens(tail) else {
-                    return Some(Err(
-                        "Format: `clock timer <dauer z.B. 10m | 45s | 1h 30m> [titel]`".to_string(),
-                    ));
-                };
-                Some(Ok(Self::StartTimer {
+            "timer" | "countdown" => match parse_duration_tokens_checked(tail) {
+                Some(Ok((duration_secs, label))) => Some(Ok(Self::StartTimer {
                     duration_secs,
                     label,
-                }))
-            }
+                })),
+                Some(Err(err)) => Some(Err(err)),
+                None => Some(Err(
+                    "Format: `clock timer <dauer z.B. 10m | 45s | 1,5h | 1h 30m> [titel]`"
+                        .to_string(),
+                )),
+            },
             "cancel" | "stop" | "abbrechen" | "delete" => Some(Ok(Self::CancelTimer {
                 target: (!tail.is_empty()).then(|| tail.to_string()),
             })),
@@ -289,19 +313,17 @@ impl ClockAppIntent {
                 tab: sanitize_tab(tail),
             })),
             "status" | "list" => Some(Ok(Self::Status)),
-            _ => {
-                if let Some((duration_secs, label)) = parse_duration_tokens(rest) {
-                    Some(Ok(Self::StartTimer {
-                        duration_secs,
-                        label,
-                    }))
-                } else {
-                    Some(Err(
-                        "Erlaubt: `clock timer <dauer> [titel]`, `clock cancel [id|all]`, `clock alarm <HH:MM> [titel]`, `clock open [tab]`, `clock status`."
-                            .to_string(),
-                    ))
-                }
-            }
+            _ => match parse_duration_tokens_checked(rest) {
+                Some(Ok((duration_secs, label))) => Some(Ok(Self::StartTimer {
+                    duration_secs,
+                    label,
+                })),
+                Some(Err(err)) => Some(Err(err)),
+                None => Some(Err(
+                    "Erlaubt: `clock timer <dauer> [titel]`, `clock cancel [id|all]`, `clock alarm <HH:MM> [titel]`, `clock open [tab]`, `clock status`."
+                        .to_string(),
+                )),
+            },
         }
     }
 }
@@ -788,5 +810,23 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn parses_decimal_hours_and_rejects_over_24h_without_clamping() {
+        assert_eq!(
+            parse_duration_tokens_checked("1,5 stunden Pause"),
+            Some(Ok((5400, "Pause".to_string())))
+        );
+        assert_eq!(
+            parse_duration_tokens_checked("1.5h"),
+            Some(Ok((5400, String::new())))
+        );
+        let over = ClockAppIntent::parse_tool("clock timer 25h");
+        assert!(
+            matches!(over, Some(Err(_))),
+            "expected >24h error, got {over:?}"
+        );
+        assert_eq!(parse_duration_tokens("25h"), None);
     }
 }

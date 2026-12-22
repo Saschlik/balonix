@@ -6,104 +6,17 @@
 //! - Local-First with seamless Home-Server / Desktop LAN Offloading support.
 //! - Finish-to-Standby Lifecycle: Jobs complete cleanly when UI closes, then return to Standby.
 
+mod embedding;
+pub use embedding::{EmbeddingWorkerDiagnostics, EmbeddingWorkerHealth};
+
 use crate::harness::layer1_weights::{VramGuardStatus, VramHeadroomGuard};
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
-
-const EMBED_CACHE_CAPACITY: usize = 64;
-const EMBED_CACHE_TTL: Duration = Duration::from_secs(300);
-
-#[derive(Debug, Clone)]
-struct CachedEmbedding {
-    port: u16,
-    text: String,
-    vector: Vec<f32>,
-    cached_at: Instant,
-}
-
-fn embedding_query_cache() -> &'static Mutex<VecDeque<CachedEmbedding>> {
-    static CACHE: OnceLock<Mutex<VecDeque<CachedEmbedding>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(VecDeque::with_capacity(EMBED_CACHE_CAPACITY)))
-}
-
-fn resolve_embedding_port() -> u16 {
-    std::env::var("BALONIX_EMBEDDING_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8090)
-}
-
-/// Health state of the dedicated embedding worker as seen by the orchestrator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EmbeddingWorkerHealth {
-    /// Worker answered with a usable embedding vector.
-    Ready,
-    /// No TCP listener on the configured port (standby, wrong port, worker down).
-    Unreachable,
-    /// Port answered, but the response could not be parsed into a vector.
-    Error,
-}
-
-/// Diagnostic snapshot of the embedding model actually served on
-/// `BALONIX_EMBEDDING_PORT`: model name, vector dimension and health.
-/// Used by `doctor`/status output and by `tests/embedding_model_switch_tests.rs`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EmbeddingWorkerDiagnostics {
-    pub port: u16,
-    pub model: Option<String>,
-    pub dimensions: Option<usize>,
-    pub health: EmbeddingWorkerHealth,
-}
-
-fn cache_lookup_in(
-    cache: &mut VecDeque<CachedEmbedding>,
-    port: u16,
-    text: &str,
-    now: Instant,
-    ttl: Duration,
-) -> Option<Vec<f32>> {
-    cache.retain(|entry| now.saturating_duration_since(entry.cached_at) < ttl);
-    if let Some(pos) = cache.iter().position(|e| e.port == port && e.text == text) {
-        if let Some(mut entry) = cache.remove(pos) {
-            entry.cached_at = now;
-            let vec = entry.vector.clone();
-            cache.push_back(entry);
-            return Some(vec);
-        }
-    }
-    None
-}
-
-fn cache_store_in(
-    cache: &mut VecDeque<CachedEmbedding>,
-    port: u16,
-    text: String,
-    vector: Vec<f32>,
-    now: Instant,
-    capacity: usize,
-) {
-    if text.is_empty() || vector.is_empty() || capacity == 0 {
-        return;
-    }
-    cache.retain(|e| !(e.port == port && e.text == text));
-    while cache.len() >= capacity {
-        cache.pop_front();
-    }
-    cache.push_back(CachedEmbedding {
-        port,
-        text,
-        vector,
-        cached_at: now,
-    });
-}
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -257,36 +170,10 @@ impl ComputeRuntimeManager {
         false
     }
 
-    /// Negative-Cache für den Embedding-Weckversuch: ein gerade gescheiterter
-    /// Start wird 30 s lang nicht wiederholt, damit das Routing nie blockiert.
-    fn embedding_wake_backoff() -> &'static std::sync::Mutex<Option<std::time::Instant>> {
-        static BACKOFF: std::sync::OnceLock<std::sync::Mutex<Option<std::time::Instant>>> =
-            std::sync::OnceLock::new();
-        BACKOFF.get_or_init(|| std::sync::Mutex::new(None))
-    }
-
-    fn embedding_wake_suppressed() -> bool {
-        Self::embedding_wake_backoff()
-            .lock()
-            .map(|guard| {
-                guard
-                    .map(|t| t.elapsed() < Duration::from_secs(30))
-                    .unwrap_or(false)
-            })
-            .unwrap_or(false)
-    }
-
-    fn note_embedding_wake(failed: bool) {
-        if let Ok(mut guard) = Self::embedding_wake_backoff().lock() {
-            *guard = if failed {
-                Some(std::time::Instant::now())
-            } else {
-                None
-            };
-        }
-    }
-
-    fn build_detached_worker_args(exec_argv: &[&str], envs: &[(&str, &str)]) -> Vec<String> {
+    pub(super) fn build_detached_worker_args(
+        exec_argv: &[&str],
+        envs: &[(&str, &str)],
+    ) -> Vec<String> {
         let mut args = vec![
             "--user".to_string(),
             "--quiet".to_string(),
@@ -303,7 +190,7 @@ impl ComputeRuntimeManager {
         args
     }
 
-    fn spawn_worker_script(
+    pub(super) fn spawn_worker_script(
         home_dir: &str,
         action: &str,
         envs: &[(&str, &str)],
@@ -376,7 +263,7 @@ impl ComputeRuntimeManager {
         Self::wait_for_tcp("127.0.0.1", 8089, 40, 250, 250)
     }
 
-    fn touch_activity_file(home_dir: &str, filename: &str) {
+    pub(super) fn touch_activity_file(home_dir: &str, filename: &str) {
         if home_dir.is_empty() {
             return;
         }
@@ -395,56 +282,6 @@ impl ComputeRuntimeManager {
     /// Update the local worker's last activity timestamp to prevent idle timeout.
     pub fn touch_worker_activity(home_dir: &str) {
         Self::touch_activity_file(home_dir, "llama-last-activity");
-    }
-
-    /// Update the embedding worker's last activity timestamp (`llama-last-activity-8090`).
-    pub fn touch_embedding_activity(home_dir: &str) {
-        Self::touch_activity_file(home_dir, "llama-last-activity-8090");
-    }
-
-    /// Ensure the lightweight CPU-only `embeddinggemma-2` worker (port 8090, 0 MB VRAM)
-    /// is awake before falling back to lexical routing or waking Gemma 4.
-    /// Skipped whenever `BALONIX_EMBEDDING_PORT` is explicitly overridden (offline tests/gates).
-    pub fn ensure_embedding_worker_awake(&self, home_dir: &str) -> bool {
-        if std::env::var_os("BALONIX_EMBEDDING_PORT").is_some() {
-            return false;
-        }
-        if Self::is_tcp_reachable("127.0.0.1", 8090, 150) {
-            return true;
-        }
-        // Ein gerade gescheiterter Startversuch blockiert 30 s lang keinen erneuten Versuch
-        // (Negative-Cache) - das Routing fällt in der Zwischenzeit sauber zurück.
-        if Self::embedding_wake_suppressed() {
-            return false;
-        }
-        let sysctl_bin = crate::harness::resolve_system_bin("systemctl");
-        let started = Command::new(&sysctl_bin)
-            .args(["--user", "start", "balonix-embed-server"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        if !started {
-            Self::spawn_worker_script(
-                home_dir,
-                "start",
-                &[
-                    ("BALONIX_LLAMA_PORT", "8090"),
-                    ("BALONIX_LLAMA_EMBEDDINGS", "1"),
-                    ("BALONIX_IDLE_TIMEOUT", "0"),
-                ],
-                true,
-            );
-        }
-        // Kurzes Budget (6 × 100 ms Probe + 100 ms Pause ≈ max. 1,2 s) statt 6 s Blockade.
-        if Self::wait_for_tcp("127.0.0.1", 8090, 6, 100, 100) {
-            Self::note_embedding_wake(false);
-            Self::touch_embedding_activity(home_dir);
-            return true;
-        }
-        Self::note_embedding_wake(true);
-        false
     }
 
     /// Gracefully release local worker to Standby (0 MB VRAM footprint).
@@ -509,263 +346,7 @@ impl ComputeRuntimeManager {
         false
     }
 
-    /// Compute a semantic embedding vector for `text` via a dedicated embedding worker.
-    ///
-    /// The embedding model (`embeddinggemma-2`) is intentionally kept separate from the
-    /// reasoning model: it must stay resident (Tier 1, ~310 MB) while Gemma 4 E2B is
-    /// loaded on demand. A dedicated worker is expected on `BALONIX_EMBEDDING_PORT`
-    /// (default `8090`), started with `llama-server --embeddings`.
-    ///
-    /// Returns `Err` immediately when no embedding worker is reachable, so callers can
-    /// fall back without paying a network timeout.
-    pub fn embed_text(&self, home_dir: &str, text: &str) -> Result<Vec<f32>, String> {
-        let port = resolve_embedding_port();
-        if !text.is_empty() {
-            if let Ok(mut guard) = embedding_query_cache().lock() {
-                if let Some(hit) =
-                    cache_lookup_in(&mut guard, port, text, Instant::now(), EMBED_CACHE_TTL)
-                {
-                    return Ok(hit);
-                }
-            }
-        }
-        let mut batch = self.embed_texts(home_dir, &[text.to_string()])?;
-        let vec = batch
-            .pop()
-            .ok_or_else(|| "Embedding-Worker lieferte keinen Vektor.".to_string())?;
-        if !text.is_empty() && !vec.is_empty() {
-            if let Ok(mut guard) = embedding_query_cache().lock() {
-                cache_store_in(
-                    &mut guard,
-                    port,
-                    text.to_string(),
-                    vec.clone(),
-                    Instant::now(),
-                    EMBED_CACHE_CAPACITY,
-                );
-            }
-        }
-        Ok(vec)
-    }
-
-    /// Compute semantic embedding vectors for a batch of texts in chunks of 32
-    /// via the dedicated embedding worker (`/v1/embeddings`).
-    pub fn embed_texts(&self, home_dir: &str, texts: &[String]) -> Result<Vec<Vec<f32>>, String> {
-        if texts.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let host = "127.0.0.1".to_string();
-        let port = resolve_embedding_port();
-
-        if !Self::is_tcp_reachable(&host, port, 150)
-            && !(port == 8090 && self.ensure_embedding_worker_awake(home_dir))
-        {
-            return Err(format!(
-                "Kein Embedding-Worker auf {}:{} erreichbar (Standby oder nicht gestartet).",
-                host, port
-            ));
-        }
-        if port == 8090 {
-            Self::touch_embedding_activity(home_dir);
-        }
-
-        let key_path = format!("{}/.local/state/balonix/llama-api-key", home_dir);
-        let auth_header = fs::read_to_string(&key_path)
-            .ok()
-            .map(|k| k.trim().to_string())
-            .filter(|k| !k.is_empty() && !k.contains(['\r', '\n']))
-            .map(|k| format!("Authorization: Bearer {}\r\n", k))
-            .unwrap_or_default();
-
-        const CHUNK_SIZE: usize = 32;
-        let mut all_vectors = Vec::with_capacity(texts.len());
-
-        for chunk in texts.chunks(CHUNK_SIZE) {
-            let payload = if chunk.len() == 1 {
-                serde_json::json!({ "input": chunk[0], "model": "embedding" }).to_string()
-            } else {
-                serde_json::json!({ "input": chunk, "model": "embedding" }).to_string()
-            };
-
-            let read_timeout = if chunk.len() > 1 {
-                Duration::from_secs(20)
-            } else {
-                Duration::from_secs(3)
-            };
-            let clean_json =
-                Self::post_embedding_json(&host, port, &auth_header, &payload, read_timeout)?;
-
-            let parsed: serde_json::Value = serde_json::from_str(&clean_json)
-                .map_err(|e| format!("Embedding-JSON-Fehler: {}", e))?;
-
-            if let Some(data_arr) = parsed.get("data").and_then(|d| d.as_array()) {
-                let mut indexed: Vec<(usize, Vec<f32>)> = Vec::with_capacity(data_arr.len());
-                for (pos, entry) in data_arr.iter().enumerate() {
-                    let idx = entry
-                        .get("index")
-                        .and_then(|v| v.as_u64())
-                        .map(|u| u as usize)
-                        .unwrap_or(pos);
-                    if let Some(vec) = entry.get("embedding").and_then(|e| e.as_array()) {
-                        let values: Vec<f32> = vec
-                            .iter()
-                            .filter_map(|v| v.as_f64().map(|f| f as f32))
-                            .collect();
-                        if !values.is_empty() {
-                            indexed.push((idx, values));
-                        }
-                    }
-                }
-                indexed.sort_by_key(|(idx, _)| *idx);
-                if indexed.len() == chunk.len() {
-                    for (_, vec) in indexed {
-                        all_vectors.push(vec);
-                    }
-                    continue;
-                }
-            }
-
-            if let Some(msg) = parsed
-                .get("error")
-                .and_then(|e| e.get("message"))
-                .and_then(|m| m.as_str())
-            {
-                return Err(format!("Embedding-Worker-Fehler: {}", msg));
-            }
-
-            return Err("Embedding-Worker lieferte unvollständige Vektoren.".to_string());
-        }
-
-        Ok(all_vectors)
-    }
-
-    /// Live-Snapshot des Embedding-Workers für Diagnose/Doctor: Port, tatsächlich
-    /// ausgelieferter Modellname, Vektor-Dimension und Health-Status.
-    ///
-    /// Degradiert sauber: nicht erreichbarer Worker → `Unreachable` (kein Panic),
-    /// kaputte Antwort → `Error`. Wird u. a. von `tests/embedding_model_switch_tests.rs`
-    /// genutzt, um einen Modellwechsel auf demselben Port zu beobachten.
-    pub fn embedding_worker_diagnostics(home_dir: &str) -> EmbeddingWorkerDiagnostics {
-        let port = resolve_embedding_port();
-        let host = "127.0.0.1";
-        if !Self::is_tcp_reachable(host, port, 150) {
-            return EmbeddingWorkerDiagnostics {
-                port,
-                model: None,
-                dimensions: None,
-                health: EmbeddingWorkerHealth::Unreachable,
-            };
-        }
-
-        let key_path = format!("{}/.local/state/balonix/llama-api-key", home_dir);
-        let auth_header = fs::read_to_string(&key_path)
-            .ok()
-            .map(|k| k.trim().to_string())
-            .filter(|k| !k.is_empty() && !k.contains(['\r', '\n']))
-            .map(|k| format!("Authorization: Bearer {}\r\n", k))
-            .unwrap_or_default();
-
-        let payload = serde_json::json!({
-            "input": "balonix-embedding-diagnostic-probe",
-            "model": "embedding"
-        })
-        .to_string();
-
-        let parsed = match Self::post_embedding_json(
-            host,
-            port,
-            &auth_header,
-            &payload,
-            Duration::from_secs(3),
-        )
-        .and_then(|body| {
-            serde_json::from_str::<serde_json::Value>(&body)
-                .map_err(|e| format!("Embedding-JSON-Fehler: {}", e))
-        }) {
-            Ok(value) => value,
-            Err(_) => {
-                return EmbeddingWorkerDiagnostics {
-                    port,
-                    model: None,
-                    dimensions: None,
-                    health: EmbeddingWorkerHealth::Error,
-                }
-            }
-        };
-
-        let model = parsed
-            .get("model")
-            .and_then(|m| m.as_str())
-            .map(str::to_string);
-        let dimensions = parsed
-            .get("data")
-            .and_then(|d| d.as_array())
-            .and_then(|a| a.first())
-            .and_then(|e| e.get("embedding"))
-            .and_then(|e| e.as_array())
-            .map(|a| a.len());
-
-        let health = if dimensions.is_some() {
-            EmbeddingWorkerHealth::Ready
-        } else {
-            EmbeddingWorkerHealth::Error
-        };
-        EmbeddingWorkerDiagnostics {
-            port,
-            model,
-            dimensions,
-            health,
-        }
-    }
-
-    /// Sendet einen Embedding-Request und liefert den JSON-Body (HTTP-Header entfernt).
-    /// Gemeinsame Basis für `embed_texts` und `embedding_worker_diagnostics`.
-    fn post_embedding_json(
-        host: &str,
-        port: u16,
-        auth_header: &str,
-        payload: &str,
-        read_timeout: Duration,
-    ) -> Result<String, String> {
-        let addr = (host, port)
-            .to_socket_addrs()
-            .map_err(|e| format!("Embedding-Worker-Adresse ungültig: {}", e))?
-            .next()
-            .ok_or_else(|| "Keine gültige Embedding-Worker-Adresse".to_string())?;
-
-        let req = format!(
-            "POST /v1/embeddings HTTP/1.1\r\nHost: {}:{}\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-            host,
-            port,
-            auth_header,
-            payload.len(),
-            payload
-        );
-
-        let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(400))
-            .map_err(|e| format!("Embedding-Worker-Verbindung fehlgeschlagen: {}", e))?;
-        let _ = stream.set_read_timeout(Some(read_timeout));
-        stream
-            .write_all(req.as_bytes())
-            .map_err(|e| format!("Embedding-Anfrage fehlgeschlagen: {}", e))?;
-
-        let mut resp_buf = String::new();
-        stream
-            .read_to_string(&mut resp_buf)
-            .map_err(|e| format!("Embedding-Antwort fehlgeschlagen: {}", e))?;
-
-        let json_start = resp_buf.find("\r\n\r\n").map(|i| i + 4).unwrap_or(0);
-        let json_body = &resp_buf[json_start..];
-        let clean_json = match (json_body.find('{'), json_body.rfind('}')) {
-            (Some(first), Some(last)) if last > first => &json_body[first..=last],
-            _ => json_body,
-        };
-        Ok(clean_json.to_string())
-    }
-
     /// Perform an isolated, crash-safe completion call to the out-of-process worker.
-    /// If the worker completes while UI is closed, the caller stores the result and returns to Standby.
     pub fn invoke_on_demand_llm(
         &self,
         home_dir: &str,
@@ -894,10 +475,6 @@ impl ComputeRuntimeManager {
             .ok_or_else(|| "Keine gültige Worker-Adresse".to_string())?;
 
         let mut result = Err("Keine Antwort vom Compute Worker erhalten.".to_string());
-        // Harte Obergrenze für den GESAMTEN Aufruf. Vorher: 24 Versuche mit je
-        // 45 s Lese-Timeout. Ein Port, der Verbindungen annimmt, aber nie
-        // antwortet (halb gestorbener Server), kostete damit bis zu 18 Minuten —
-        // gemessen im Gate-Lauf: 11 Minuten Stillstand bei 0 % CPU.
         let budget = Duration::from_secs(120);
         let deadline = std::time::Instant::now() + budget;
         for attempt in 0..24 {
@@ -936,7 +513,6 @@ impl ComputeRuntimeManager {
                 return Err(format!("Lesen vom Worker fehlgeschlagen: {}", e));
             }
 
-            // If llama-server is still warming up weights into GPU VRAM (HTTP 503 Loading model), wait & retry
             if (resp_buf.contains("503 Service Unavailable") || resp_buf.contains("Loading model"))
                 && attempt < 23
             {
@@ -979,9 +555,6 @@ impl ComputeRuntimeManager {
             break;
         }
 
-        // Standby VRAM Management:
-        // If gaming or creative workload is active, release worker VRAM immediately to ensure 0% interference!
-        // Otherwise, update last activity so the background idle watchdog can release VRAM after timeout.
         if Self::is_gaming_or_creative_workload_active() {
             Self::release_worker_to_standby(home_dir);
         } else {

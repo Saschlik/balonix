@@ -121,6 +121,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         cap, valid_capabilities
                     ));
                 }
+            } else {
+                errors.push("'capability' must be a string".to_string());
             }
         }
     }
@@ -136,6 +138,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         target, valid_targets
                     ));
                 }
+            } else {
+                errors.push("'target' must be a string".to_string());
             }
         }
 
@@ -148,6 +152,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         action, valid_actions
                     ));
                 }
+            } else {
+                errors.push("'action' must be a string".to_string());
             }
         }
 
@@ -155,6 +161,7 @@ pub fn validate(intent: &Intent) -> ValidationResult {
         if let Some(snippet_val) = intent.params.get("kdl_snippet") {
             if let Some(snippet) = snippet_val.as_str() {
                 let s_lower = snippet.to_lowercase();
+                let s_compact: String = s_lower.chars().filter(|c| !c.is_whitespace()).collect();
                 let forbidden_tokens = [
                     "\"sh\"",
                     "'sh'",
@@ -176,6 +183,10 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                     "python",
                     "perl",
                     "eval",
+                    "\"rm\"",
+                    "'rm'",
+                    "\"dd\"",
+                    "\"mkfs\"",
                     "&&",
                     "||",
                     "`",
@@ -200,13 +211,15 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                     "mod+shift+slash",
                 ];
                 for key in protected_keybinds {
-                    if s_lower.contains(key) {
+                    if s_compact.contains(key) {
                         errors.push(format!(
                             "Security violation: overriding core protected keybind '{}' is prohibited.",
                             key
                         ));
                     }
                 }
+            } else {
+                errors.push("'kdl_snippet' must be a string".to_string());
             }
         }
     }
@@ -222,6 +235,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         profile, valid_profiles
                     ));
                 }
+            } else {
+                errors.push("'profile' must be a string".to_string());
             }
         }
     }
@@ -237,32 +252,28 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         profile, valid_profiles
                     ));
                 }
+            } else {
+                errors.push("'profile' must be a string".to_string());
             }
         }
     }
 
-    // Rule 9: ModifyDeclarativeConfig — enforce Level 0 & Level 1 boundary protection and syntax hygiene
+    // Rule 9: ModifyDeclarativeConfig — delegate path boundary to SafetyCage (R-01, INV-P04/P05)
     if intent.skill == "ModifyDeclarativeConfig" {
         if let Some(file_val) = intent.params.get("file") {
             if let Some(file) = file_val.as_str() {
-                let normalized = file.trim().trim_start_matches("./").trim_start_matches('/');
-                let is_forbidden = normalized.contains("..")
-                    || normalized.contains(".git")
-                    || normalized.starts_with("level0-secrets")
-                    || normalized.starts_with("platform")
-                    || normalized.starts_with("contracts")
-                    || normalized.starts_with("scripts")
-                    || normalized.contains("settings/secrets")
-                    || normalized.contains("settings/agent-tools")
-                    || normalized.contains("settings/agent-logs.md")
-                    || normalized.ends_with(".age");
-
-                let is_valid_extension =
-                    normalized.ends_with(".nix") || normalized.ends_with(".kdl");
-
-                if is_forbidden || !is_valid_extension {
+                let home = std::env::var("HOME").unwrap_or_default();
+                let is_valid_extension = {
+                    let low = file.trim().to_lowercase();
+                    low.ends_with(".nix") || low.ends_with(".kdl")
+                };
+                let allowed_by_fence =
+                    crate::harness::layer5_safety::SafetyCage::is_declarative_path_allowed_for_validation(
+                        &home, file,
+                    );
+                if !allowed_by_fence || !is_valid_extension {
                     errors.push(format!(
-                        "Security violation: modifying '{}' is forbidden (Level 0/1 boundary or restricted file).",
+                        "Security violation: modifying '{}' is forbidden (Level 0/1 boundary or outside declarative write-fence).",
                         file
                     ));
                 }
@@ -299,6 +310,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         ));
                     }
                 }
+            } else {
+                errors.push("'snippet' must be a string".to_string());
             }
         }
     }
@@ -377,6 +390,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         proto, valid_protos
                     ));
                 }
+            } else {
+                errors.push("'protocol' must be a string".to_string());
             }
         }
         if let Some(action_val) = intent.params.get("action") {
@@ -388,6 +403,8 @@ pub fn validate(intent: &Intent) -> ValidationResult {
                         action, valid_actions
                     ));
                 }
+            } else {
+                errors.push("'action' must be a string".to_string());
             }
         }
     }

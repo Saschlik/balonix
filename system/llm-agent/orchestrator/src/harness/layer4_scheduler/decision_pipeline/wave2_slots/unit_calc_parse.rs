@@ -361,8 +361,12 @@ pub(crate) fn parse_calendar_clause(
 }
 
 /// Parses Wayland DPMS display power-off commands (`"monitore aus"`, `"bildschirme ausschalten"`),
-/// never touching brightness `%` queries, temporal schedules, or system shutdown commands.
+/// never touching brightness `%` queries, temporal schedules, quoted dictation, prepositional
+/// `"aus dem ..."`, or system shutdown commands.
 pub(crate) fn parse_display_power_off_clause(clause: &str) -> Option<()> {
+    if crate::harness::layer4_scheduler::helpers::is_dictation_or_note_prefix(clause) {
+        return None;
+    }
     let q_low = clause.trim().to_lowercase();
     if q_low.is_empty() || schedule::has_temporal_schedule_cue(&q_low) || q_low.contains('%') {
         return None;
@@ -414,10 +418,42 @@ pub(crate) fn parse_display_power_off_clause(clause: &str) -> Option<()> {
         return None;
     }
 
-    let has_power_off_cue = words
+    let has_explicit_off_verb = words
         .iter()
-        .any(|&w| matches!(w, "aus" | "ausschalten" | "abschalten" | "off" | "standby"));
-    if has_power_off_cue {
+        .any(|&w| matches!(w, "ausschalten" | "abschalten" | "off" | "standby"));
+    let has_particle_aus = words.iter().enumerate().any(|(i, &w)| {
+        if w != "aus" {
+            return false;
+        }
+        // Closed grammatical class: German preposition "aus <dative determiner>" (e.g. "aus dem ...")
+        // is directional origin, never a DPMS power-off particle.
+        let next = words.get(i + 1).copied();
+        !matches!(
+            next,
+            Some(
+                "dem"
+                    | "der"
+                    | "den"
+                    | "einem"
+                    | "einer"
+                    | "meinem"
+                    | "meiner"
+                    | "deinem"
+                    | "deiner"
+                    | "seinem"
+                    | "seiner"
+                    | "unserem"
+                    | "unserer"
+                    | "diesem"
+                    | "dieser"
+                    | "welchem"
+                    | "welcher"
+                    | "jedem"
+                    | "jeder"
+            )
+        )
+    });
+    if has_explicit_off_verb || has_particle_aus {
         Some(())
     } else {
         None

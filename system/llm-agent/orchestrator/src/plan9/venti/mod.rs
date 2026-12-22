@@ -8,16 +8,16 @@
 pub mod daemon;
 pub mod semantic;
 
-use crate::harness::layer5_safety::{SafetyCage, SafetyZone};
+use crate::harness::layer5_safety::{state_io, SafetyCage, SafetyZone};
 use crate::harness::layer6_talents::clipboard_vault::looks_like_secret;
-use crate::harness::layer6_talents::media_tools::non_clobbering_output_path;
 use crate::harness::layer6_talents::schedule::now_epoch_secs;
 use crate::plan9::crypto::sha256_hex;
 use crate::plan9::plumber::TextEmbedder;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 
 const MAX_FILES_PER_SEAL: usize = 5_000;
@@ -144,18 +144,57 @@ impl VentiStore {
 
     fn write_blob_if_missing(&self, score: &str, data: &[u8]) -> Result<bool, String> {
         let target = self.blob_path(score)?;
-        if target.exists() {
+        if fs::symlink_metadata(&target).is_ok() {
             return Ok(false);
         }
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-            let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
+        let parent = target
+            .parent()
+            .ok_or_else(|| "Ungültiger Blob-Speicherpfad.".to_string())?;
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
+
+        // INV-S11: unique temp name + create_new + O_NOFOLLOW + sync_all + non-clobbering hard_link.
+        let tmp = parent.join(format!(
+            ".{}.tmp.{}_{}",
+            score,
+            std::process::id(),
+            state_io::random_nonce_hex()
+        ));
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .mode(0o600)
+            .open(&tmp)
+            .map_err(|e| e.to_string())?;
+        if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e.to_string());
         }
-        let tmp = target.with_extension(format!("tmp.{}", std::process::id()));
-        fs::write(&tmp, data).map_err(|e| e.to_string())?;
-        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-        fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
-        Ok(true)
+        drop(f);
+        match fs::hard_link(&tmp, &target) {
+            Ok(()) => {
+                let _ = fs::remove_file(&tmp);
+                Ok(true)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                let _ = fs::remove_file(&tmp);
+                Ok(false)
+            }
+            Err(_) => {
+                // Fallback for filesystems without hardlink support: check once more before rename.
+                if fs::symlink_metadata(&target).is_ok() {
+                    let _ = fs::remove_file(&tmp);
+                    Ok(false)
+                } else {
+                    let res = fs::rename(&tmp, &target).map_err(|e| e.to_string());
+                    if res.is_err() {
+                        let _ = fs::remove_file(&tmp);
+                    }
+                    res.map(|()| true)
+                }
+            }
+        }
     }
 
     /// Discovers existing Btrfs snapshot roots on the host (read-only metadata).
@@ -340,7 +379,8 @@ impl VentiStore {
         let embedding = embedder.and_then(|e| e.embed(&embed_input).ok());
         let has_embedding = embedding.is_some();
 
-        let snap_id = self.allocate_snapshot_id(epoch, &tree_score);
+        // INV-S11: atomically claim snapshot ID via `create_new` before atomic JSON replacement.
+        let (snap_id, snap_path) = self.reserve_snapshot_slot(epoch, &tree_score)?;
         let snapshot = VentiSnapshot {
             id: snap_id.clone(),
             epoch,
@@ -356,12 +396,15 @@ impl VentiStore {
             embedding,
         };
 
-        let snap_path = self.snapshots_dir().join(format!("{}.json", snap_id));
-        let json = serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?;
-        let tmp = snap_path.with_extension("json.tmp");
-        fs::write(&tmp, format!("{}\n", json)).map_err(|e| e.to_string())?;
-        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-        fs::rename(&tmp, &snap_path).map_err(|e| e.to_string())?;
+        let json = serde_json::to_string_pretty(&snapshot).map_err(|e| {
+            let _ = fs::remove_file(&snap_path);
+            e.to_string()
+        })?;
+        if let Err(e) = state_io::atomic_write_private(&snap_path, format!("{}\n", json).as_bytes())
+        {
+            let _ = fs::remove_file(&snap_path);
+            return Err(e);
+        }
 
         Ok(VentiSealReport {
             id: snap_id,
@@ -376,22 +419,36 @@ impl VentiStore {
         })
     }
 
-    fn allocate_snapshot_id(&self, epoch: u64, tree_score: &str) -> String {
+    fn reserve_snapshot_slot(
+        &self,
+        epoch: u64,
+        tree_score: &str,
+    ) -> Result<(String, PathBuf), String> {
         let base = format!("v-{}-{}", epoch, &tree_score[..8]);
-        if !self.snapshots_dir().join(format!("{}.json", base)).exists() {
-            return base;
+        let try_claim = |id: String| -> Result<Option<(String, PathBuf)>, String> {
+            let path = self.snapshots_dir().join(format!("{}.json", id));
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+                .mode(0o600)
+                .open(&path)
+            {
+                Ok(_) => Ok(Some((id, path))),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
+                Err(e) => Err(format!("Snapshot-ID nicht reservierbar: {}", e)),
+            }
+        };
+        if let Some(slot) = try_claim(base.clone())? {
+            return Ok(slot);
         }
         for idx in 1..1000 {
-            let candidate = format!("{}-{}", base, idx);
-            if !self
-                .snapshots_dir()
-                .join(format!("{}.json", candidate))
-                .exists()
-            {
-                return candidate;
+            if let Some(slot) = try_claim(format!("{}-{}", base, idx))? {
+                return Ok(slot);
             }
         }
-        format!("{}-{}", base, std::process::id())
+        try_claim(format!("{}-{}", base, state_io::random_nonce_hex()))?
+            .ok_or_else(|| "Konnte keine eindeutige Snapshot-ID reservieren.".to_string())
     }
 
     pub fn load_snapshot(&self, id: &str) -> Result<VentiSnapshot, String> {
@@ -559,6 +616,14 @@ impl VentiStore {
                 target_dir.display()
             ));
         }
+        let canon_target_dir = fs::canonicalize(target_dir)
+            .map_err(|e| format!("Zielordner konnte nicht aufgelöst werden: {}", e))?;
+        let canon_dir_str = canon_target_dir.to_string_lossy();
+        if SafetyCage::classify_path_zone(&canon_dir_str) == SafetyZone::BlackForbidden
+            || SafetyCage::is_sensitive_user_path(&canon_dir_str)
+        {
+            return Err("Zielordner verweist auf einen geschützten Pfad.".to_string());
+        }
 
         let snap = self.load_snapshot(snap_id)?;
         let entry = snap
@@ -587,22 +652,42 @@ impl VentiStore {
             .map(|e| e.to_string_lossy().to_string())
             .unwrap_or_default();
 
-        let out_candidate = if ext.is_empty() {
-            target_dir.join(format!("{}_restored", stem))
-        } else {
-            target_dir.join(format!("{}_restored.{}", stem, ext))
-        };
-        let out_path = if ext.is_empty() {
-            if out_candidate.exists() {
-                target_dir.join(format!("{}_restored_{}", stem, std::process::id()))
+        // INV-F03: truly non-clobbering, symlink-safe restore via `create_new(true)` + `O_NOFOLLOW`.
+        let mut created: Option<(PathBuf, fs::File)> = None;
+        for attempt in 0..10_000usize {
+            let suffix = if attempt == 0 {
+                String::new()
             } else {
-                out_candidate
+                format!("_{}", attempt)
+            };
+            let name = if ext.is_empty() {
+                format!("{}_restored{}", stem, suffix)
+            } else {
+                format!("{}_restored{}.{}", stem, suffix, ext)
+            };
+            let candidate = canon_target_dir.join(name);
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+                .mode(0o600)
+                .open(&candidate)
+            {
+                Ok(f) => {
+                    created = Some((candidate, f));
+                    break;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(format!("Schreibfehler: {}", e)),
             }
-        } else {
-            non_clobbering_output_path(&out_candidate, &ext)
-        };
-
-        fs::write(&out_path, &bytes).map_err(|e| format!("Schreibfehler: {}", e))?;
+        }
+        let (out_path, mut out_file) = created.ok_or_else(|| {
+            "Kein freier Zieldateiname für Wiederherstellung gefunden.".to_string()
+        })?;
+        if let Err(e) = out_file.write_all(&bytes).and_then(|_| out_file.sync_all()) {
+            let _ = fs::remove_file(&out_path);
+            return Err(format!("Schreibfehler: {}", e));
+        }
         Ok(out_path)
     }
 }

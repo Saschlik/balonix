@@ -9,6 +9,7 @@
 
 use crate::harness::layer2_runtime::ComputeEndpoint;
 use crate::harness::layer3_perception::{PerceptionEngine, PrivacyBlockOutApp};
+use crate::harness::layer5_safety::state_io;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -103,14 +104,37 @@ impl MemoryStore {
         self.state_dir.join("finished_jobs.json")
     }
 
+    fn load_json_or_preserve<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+        if fs::symlink_metadata(path).is_err() {
+            return None;
+        }
+        let Ok(text) = state_io::read_no_follow(path) else {
+            return None;
+        };
+        match serde_json::from_str::<T>(&text) {
+            Ok(v) => Some(v),
+            Err(_) => {
+                // INV-S02: never silently wipe corrupt user state; preserve with timestamp.
+                state_io::preserve_corrupt_file(path);
+                None
+            }
+        }
+    }
+
+    fn save_json_atomic<T: Serialize>(path: &Path, val: &T) -> Result<(), String> {
+        let json = serde_json::to_string_pretty(val)
+            .map_err(|e| format!("Serialisierungsfehler {}: {}", path.display(), e))?;
+        state_io::atomic_write_private(path, json.as_bytes())
+    }
+
+    fn lock_path_for(path: &Path) -> PathBuf {
+        path.with_extension("lock")
+    }
+
     pub fn load_config(&self) -> HarnessConfig {
         let p = self.config_path();
-        if p.exists() {
-            if let Ok(text) = fs::read_to_string(&p) {
-                if let Ok(cfg) = serde_json::from_str::<HarnessConfig>(&text) {
-                    return cfg;
-                }
-            }
+        if let Some(cfg) = Self::load_json_or_preserve::<HarnessConfig>(&p) {
+            return cfg;
         }
         let cfg = HarnessConfig::default_for_home(&self.home_dir);
         self.save_config(&cfg);
@@ -118,26 +142,18 @@ impl MemoryStore {
     }
 
     pub fn save_config(&self, cfg: &HarnessConfig) {
-        if let Ok(json) = serde_json::to_string_pretty(cfg) {
-            let _ = fs::write(self.config_path(), json);
+        if let Err(e) = Self::save_json_atomic(&self.config_path(), cfg) {
+            eprintln!("[MemoryStore] save_config fehlgeschlagen: {}", e);
         }
     }
 
     pub fn load_ab_preferences(&self) -> Vec<LearnedAbPreference> {
-        let p = self.ab_prefs_path();
-        if p.exists() {
-            if let Ok(text) = fs::read_to_string(&p) {
-                if let Ok(list) = serde_json::from_str::<Vec<LearnedAbPreference>>(&text) {
-                    return list;
-                }
-            }
-        }
-        Vec::new()
+        Self::load_json_or_preserve(&self.ab_prefs_path()).unwrap_or_default()
     }
 
     pub fn save_ab_preferences(&self, prefs: &[LearnedAbPreference]) {
-        if let Ok(json) = serde_json::to_string_pretty(prefs) {
-            let _ = fs::write(self.ab_prefs_path(), json);
+        if let Err(e) = Self::save_json_atomic(&self.ab_prefs_path(), &prefs) {
+            eprintln!("[MemoryStore] save_ab_preferences fehlgeschlagen: {}", e);
         }
     }
 
@@ -149,49 +165,83 @@ impl MemoryStore {
         chosen_talent_id: &str,
         chosen_label: &str,
     ) -> LearnedAbPreference {
-        let mut prefs = self.load_ab_preferences();
-        let tokens: Vec<String> = raw_phrase
-            .to_lowercase()
-            .split_whitespace()
-            .map(|s| s.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
-            .filter(|s| s.len() >= 2)
-            .collect();
+        let lock = Self::lock_path_for(&self.ab_prefs_path());
+        state_io::with_file_lock(&lock, || {
+            let mut prefs = self.load_ab_preferences();
+            let tokens: Vec<String> = raw_phrase
+                .to_lowercase()
+                .split_whitespace()
+                .map(|s| s.trim_matches(|c: char| !c.is_alphanumeric()).to_string())
+                .filter(|s| s.len() >= 2)
+                .collect();
 
-        // Update existing or insert new
-        if let Some(existing) = prefs
-            .iter_mut()
-            .find(|p| p.raw_phrase.eq_ignore_ascii_case(raw_phrase))
-        {
-            existing.chosen_talent_id = chosen_talent_id.to_string();
-            existing.chosen_label = chosen_label.to_string();
-            existing.weight_boost = (existing.weight_boost + 0.25).min(0.85);
-            let updated = existing.clone();
-            self.save_ab_preferences(&prefs);
-            return updated;
-        }
+            if let Some(existing) = prefs
+                .iter_mut()
+                .find(|p| p.raw_phrase.eq_ignore_ascii_case(raw_phrase))
+            {
+                existing.chosen_talent_id = chosen_talent_id.to_string();
+                existing.chosen_label = chosen_label.to_string();
+                existing.weight_boost = (existing.weight_boost + 0.25).min(0.85);
+                let updated = existing.clone();
+                if let Err(e) = Self::save_json_atomic(&self.ab_prefs_path(), &prefs) {
+                    eprintln!(
+                        "[MemoryStore] record_ab_choice speichern fehlgeschlagen: {}",
+                        e
+                    );
+                }
+                return updated;
+            }
 
-        let new_pref = LearnedAbPreference {
-            id: format!("ab_{}", prefs.len() + 1),
-            pattern_tokens: tokens,
-            raw_phrase: raw_phrase.to_string(),
-            chosen_talent_id: chosen_talent_id.to_string(),
-            chosen_label: chosen_label.to_string(),
-            weight_boost: 0.45,
-        };
-        prefs.push(new_pref.clone());
-        self.save_ab_preferences(&prefs);
-        new_pref
+            // INV-S01: strictly monotonic ID (`max + 1`), never `prefs.len() + 1`.
+            let next_num = prefs
+                .iter()
+                .filter_map(|p| p.id.strip_prefix("ab_")?.parse::<u64>().ok())
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
+            let new_pref = LearnedAbPreference {
+                id: format!("ab_{}", next_num),
+                pattern_tokens: tokens,
+                raw_phrase: raw_phrase.to_string(),
+                chosen_talent_id: chosen_talent_id.to_string(),
+                chosen_label: chosen_label.to_string(),
+                weight_boost: 0.45,
+            };
+            prefs.push(new_pref.clone());
+            if let Err(e) = Self::save_json_atomic(&self.ab_prefs_path(), &prefs) {
+                eprintln!(
+                    "[MemoryStore] record_ab_choice speichern fehlgeschlagen: {}",
+                    e
+                );
+            }
+            new_pref
+        })
+        .unwrap_or_else(|e| {
+            eprintln!("[MemoryStore] Lock-Fehler bei record_ab_choice: {}", e);
+            LearnedAbPreference {
+                id: format!("ab_{}", state_io::random_nonce_hex()),
+                pattern_tokens: Vec::new(),
+                raw_phrase: raw_phrase.to_string(),
+                chosen_talent_id: chosen_talent_id.to_string(),
+                chosen_label: chosen_label.to_string(),
+                weight_boost: 0.0,
+            }
+        })
     }
 
     pub fn delete_ab_preference(&self, pref_id: &str) -> bool {
-        let mut prefs = self.load_ab_preferences();
-        let before = prefs.len();
-        prefs.retain(|p| p.id != pref_id);
-        let changed = prefs.len() != before;
-        if changed {
-            self.save_ab_preferences(&prefs);
-        }
-        changed
+        let lock = Self::lock_path_for(&self.ab_prefs_path());
+        state_io::with_file_lock(&lock, || {
+            let mut prefs = self.load_ab_preferences();
+            let before = prefs.len();
+            prefs.retain(|p| p.id != pref_id);
+            let changed = prefs.len() != before;
+            if changed && Self::save_json_atomic(&self.ab_prefs_path(), &prefs).is_err() {
+                return false;
+            }
+            changed
+        })
+        .unwrap_or(false)
     }
 
     pub fn clear_all_memory(&self) {
@@ -201,43 +251,36 @@ impl MemoryStore {
     }
 
     pub fn load_finished_jobs(&self) -> Vec<FinishedStandbyJob> {
-        let p = self.finished_jobs_path();
-        if p.exists() {
-            if let Ok(text) = fs::read_to_string(&p) {
-                if let Ok(list) = serde_json::from_str::<Vec<FinishedStandbyJob>>(&text) {
-                    return list;
-                }
-            }
-        }
-        Vec::new()
+        Self::load_json_or_preserve(&self.finished_jobs_path()).unwrap_or_default()
     }
 
+    /// INV-S03: lock-protected claim-and-mark-delivered so two consumers cannot receive the same job twice.
     pub fn pop_undelivered_finished_job(&self) -> Option<FinishedStandbyJob> {
-        let mut jobs = self.load_finished_jobs();
-        let mut found = None;
-        for job in jobs.iter_mut() {
-            if !job.delivered_to_ui {
-                job.delivered_to_ui = true;
-                found = Some(job.clone());
-                break;
+        let p = self.finished_jobs_path();
+        let lock = Self::lock_path_for(&p);
+        state_io::with_file_lock(&lock, || {
+            let mut jobs = self.load_finished_jobs();
+            let mut found = None;
+            for job in jobs.iter_mut() {
+                if !job.delivered_to_ui {
+                    job.delivered_to_ui = true;
+                    found = Some(job.clone());
+                    break;
+                }
             }
-        }
-        if found.is_some() {
-            if let Ok(json) = serde_json::to_string_pretty(&jobs) {
-                let _ = fs::write(self.finished_jobs_path(), json);
+            if found.is_some() && Self::save_json_atomic(&p, &jobs).is_err() {
+                return None;
             }
-        }
-        found
+            found
+        })
+        .ok()
+        .flatten()
     }
 
     pub fn load_privacy_apps(&self) -> Vec<PrivacyBlockOutApp> {
         let p = self.privacy_apps_path();
-        if p.exists() {
-            if let Ok(text) = fs::read_to_string(&p) {
-                if let Ok(apps) = serde_json::from_str::<Vec<PrivacyBlockOutApp>>(&text) {
-                    return apps;
-                }
-            }
+        if let Some(apps) = Self::load_json_or_preserve::<Vec<PrivacyBlockOutApp>>(&p) {
+            return apps;
         }
         let defaults = PerceptionEngine::default_privacy_apps();
         self.save_privacy_apps(&defaults);
@@ -245,8 +288,8 @@ impl MemoryStore {
     }
 
     pub fn save_privacy_apps(&self, apps: &[PrivacyBlockOutApp]) {
-        if let Ok(json) = serde_json::to_string_pretty(apps) {
-            let _ = fs::write(self.privacy_apps_path(), json);
+        if let Err(e) = Self::save_json_atomic(&self.privacy_apps_path(), &apps) {
+            eprintln!("[MemoryStore] save_privacy_apps fehlgeschlagen: {}", e);
         }
     }
 
@@ -256,31 +299,39 @@ impl MemoryStore {
         blocked: bool,
         label: Option<&str>,
     ) -> Vec<PrivacyBlockOutApp> {
-        let mut apps = self.load_privacy_apps();
-        if let Some(existing) = apps
-            .iter_mut()
-            .find(|a| a.app_id.eq_ignore_ascii_case(app_id))
-        {
-            existing.blocked = blocked;
-        } else {
-            apps.push(PrivacyBlockOutApp {
-                app_id: app_id.to_string(),
-                label: label.unwrap_or(app_id).to_string(),
-                category: "Benutzerdefiniert".to_string(),
-                blocked,
-            });
-        }
-        self.save_privacy_apps(&apps);
-        let _ = PerceptionEngine::sync_niri_privacy_blockout_rules(&self.home_dir, &apps);
-        apps
+        let lock = Self::lock_path_for(&self.privacy_apps_path());
+        state_io::with_file_lock(&lock, || {
+            let mut apps = self.load_privacy_apps();
+            if let Some(existing) = apps
+                .iter_mut()
+                .find(|a| a.app_id.eq_ignore_ascii_case(app_id))
+            {
+                existing.blocked = blocked;
+            } else {
+                apps.push(PrivacyBlockOutApp {
+                    app_id: app_id.to_string(),
+                    label: label.unwrap_or(app_id).to_string(),
+                    category: "Benutzerdefiniert".to_string(),
+                    blocked,
+                });
+            }
+            self.save_privacy_apps(&apps);
+            let _ = PerceptionEngine::sync_niri_privacy_blockout_rules(&self.home_dir, &apps);
+            apps
+        })
+        .unwrap_or_default()
     }
 
     pub fn remove_privacy_app(&self, app_id: &str) -> Vec<PrivacyBlockOutApp> {
-        let mut apps = self.load_privacy_apps();
-        apps.retain(|a| !a.app_id.eq_ignore_ascii_case(app_id));
-        self.save_privacy_apps(&apps);
-        let _ = PerceptionEngine::sync_niri_privacy_blockout_rules(&self.home_dir, &apps);
-        apps
+        let lock = Self::lock_path_for(&self.privacy_apps_path());
+        state_io::with_file_lock(&lock, || {
+            let mut apps = self.load_privacy_apps();
+            apps.retain(|a| !a.app_id.eq_ignore_ascii_case(app_id));
+            self.save_privacy_apps(&apps);
+            let _ = PerceptionEngine::sync_niri_privacy_blockout_rules(&self.home_dir, &apps);
+            apps
+        })
+        .unwrap_or_default()
     }
 
     /// Zero-Ghost Guarantee: Filter out any search hits whose underlying file was deleted or moved.
@@ -302,51 +353,42 @@ impl MemoryStore {
     }
 
     pub fn load_recent_context(&self) -> RecentWorkContext {
-        let p = self.recent_context_path();
-        if p.exists() {
-            if let Ok(text) = fs::read_to_string(&p) {
-                if let Ok(ctx) = serde_json::from_str::<RecentWorkContext>(&text) {
-                    return ctx;
-                }
-            }
-        }
-        RecentWorkContext::default()
+        Self::load_json_or_preserve(&self.recent_context_path()).unwrap_or_default()
     }
 
     pub fn save_recent_context(&self, ctx: &RecentWorkContext) {
-        if let Ok(json) = serde_json::to_string_pretty(ctx) {
-            let _ = fs::write(self.recent_context_path(), json);
+        if let Err(e) = Self::save_json_atomic(&self.recent_context_path(), ctx) {
+            eprintln!("[MemoryStore] save_recent_context fehlgeschlagen: {}", e);
         }
     }
 
     /// Record a recently accessed or opened file or project into episodic continuity memory.
     pub fn record_recent_activity(&self, file_path: Option<&str>, project_name: Option<&str>) {
-        let mut ctx = self.load_recent_context();
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        ctx.updated_at_epoch = now;
+        let lock = Self::lock_path_for(&self.recent_context_path());
+        let _ = state_io::with_file_lock(&lock, || {
+            let mut ctx = self.load_recent_context();
+            ctx.updated_at_epoch = state_io::now_epoch_secs();
 
-        if let Some(proj) = project_name {
-            if !proj.trim().is_empty() {
-                ctx.last_active_project = Some(proj.trim().to_string());
-            }
-        }
-
-        if let Some(fpath) = file_path {
-            let clean = fpath.trim();
-            if !clean.is_empty() {
-                ctx.last_opened_file = Some(clean.to_string());
-                ctx.recent_files.retain(|p| p != clean);
-                ctx.recent_files.insert(0, clean.to_string());
-                if ctx.recent_files.len() > 20 {
-                    ctx.recent_files.truncate(20);
+            if let Some(proj) = project_name {
+                if !proj.trim().is_empty() {
+                    ctx.last_active_project = Some(proj.trim().to_string());
                 }
             }
-        }
 
-        self.save_recent_context(&ctx);
+            if let Some(fpath) = file_path {
+                let clean = fpath.trim();
+                if !clean.is_empty() {
+                    ctx.last_opened_file = Some(clean.to_string());
+                    ctx.recent_files.retain(|p| p != clean);
+                    ctx.recent_files.insert(0, clean.to_string());
+                    if ctx.recent_files.len() > 20 {
+                        ctx.recent_files.truncate(20);
+                    }
+                }
+            }
+
+            self.save_recent_context(&ctx);
+        });
     }
 
     /// Retrieve the most relevant resume target for queries like "continue where I left off".

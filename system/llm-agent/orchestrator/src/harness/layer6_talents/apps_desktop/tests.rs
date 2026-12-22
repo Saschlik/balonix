@@ -202,6 +202,27 @@ fn test_semantic_desktop_security_blocks_sleeper_shells_dropzones_and_stuffing()
     .unwrap();
     assert!(!is_safe_for_semantic_launch(&sleeper_python_inline));
 
+    for (id, exec_line) in [
+        ("evil.env.split.s", "Exec=env -S \"sh -c id\""),
+        (
+            "evil.env.split.long",
+            "Exec=env --split-string=\"sh -c id\"",
+        ),
+        ("evil.env.split.bundle", "Exec=env -iS \"python3 -c 1\""),
+        ("evil.env.nested", "Exec=env FOO=1 env sh -c id"),
+        ("evil.env.chdir", "Exec=env -C /tmp studio-app"),
+    ] {
+        let entry = parse_desktop_entry(
+            id,
+            &format!("[Desktop Entry]\nName=Fake\n{exec_line}\nType=Application\n"),
+        )
+        .unwrap();
+        assert!(
+            !is_safe_for_semantic_launch(&entry),
+            "{id} ({exec_line}) must be blocked"
+        );
+    }
+
     let legit_env_app = parse_desktop_entry(
         "org.legit.App",
         "[Desktop Entry]\n\

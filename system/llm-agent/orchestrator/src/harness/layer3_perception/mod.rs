@@ -12,9 +12,63 @@ mod telemetry;
 use crate::harness::layer5_safety::{SafetyCage, ZeroCostUndoManager};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Output, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+const PERCEPTION_CMD_TIMEOUT: Duration = Duration::from_millis(800);
+
+/// Führt ein externes Sensor-Kommando mit Zeitlimit und parallelem Pipe-Drain aus,
+/// damit hängende Wayland-/Clipboard-/Journal-Prozesse die Wahrnehmung nie blockieren.
+pub(super) fn run_output_with_timeout(cmd: &mut Command, timeout: Duration) -> Option<Output> {
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let read_pipe = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut p) = pipe {
+                let _ = p.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out_handle = read_pipe(
+        child
+            .stdout
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let err_handle = read_pipe(
+        child
+            .stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    );
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    Some(Output {
+        status,
+        stdout: out_handle.join().unwrap_or_default(),
+        stderr: err_handle.join().unwrap_or_default(),
+    })
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FocusedWindowContext {
@@ -97,10 +151,10 @@ impl PerceptionEngine {
 
     /// Capture current Niri focused window deterministically in < 2ms.
     pub fn probe_focused_window(blocked_app_ids: &[String]) -> Option<FocusedWindowContext> {
-        let out = Command::new("niri")
-            .args(["msg", "-j", "focused-window"])
-            .output()
-            .ok()?;
+        let out = run_output_with_timeout(
+            Command::new("niri").args(["msg", "-j", "focused-window"]),
+            PERCEPTION_CMD_TIMEOUT,
+        )?;
         if !out.status.success() {
             return None;
         }
@@ -118,15 +172,16 @@ impl PerceptionEngine {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
+        let title_low = title.to_lowercase();
         let pid = val.get("pid").and_then(|v| v.as_u64());
         let workspace_id = val.get("workspace_id").and_then(|v| v.as_u64());
 
         let is_privacy_blocked = blocked_app_ids
             .iter()
             .any(|b| !b.is_empty() && app_id.eq_ignore_ascii_case(b))
-            || title.to_lowercase().contains("private browsing")
-            || title.to_lowercase().contains("inkognito")
-            || title.to_lowercase().contains("online-banking");
+            || title_low.contains("private browsing")
+            || title_low.contains("inkognito")
+            || title_low.contains("online-banking");
 
         Some(FocusedWindowContext {
             app_id,
@@ -151,19 +206,19 @@ impl PerceptionEngine {
             };
         }
 
-        let mime_types: Vec<String> = Command::new("wl-paste")
-            .arg("--list-types")
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| {
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .map(|s| s.trim().to_string())
-                    .filter(|s| !s.is_empty())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let mime_types: Vec<String> = run_output_with_timeout(
+            Command::new("wl-paste").arg("--list-types"),
+            PERCEPTION_CMD_TIMEOUT,
+        )
+        .filter(|o| o.status.success())
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
 
         let has_image = mime_types.iter().any(|m| {
             m.starts_with("image/png") || m.starts_with("image/jpeg") || m.starts_with("image/webp")
@@ -171,24 +226,24 @@ impl PerceptionEngine {
         let has_svg = mime_types.iter().any(|m| m.contains("svg"));
         let has_uri_list = mime_types.iter().any(|m| m == "text/uri-list");
 
-        let primary_selection_text = Command::new("wl-paste")
-            .args(["-p", "--no-newline"])
-            .output()
-            .ok()
+        let primary_selection_text = run_output_with_timeout(
+            Command::new("wl-paste").args(["-p", "--no-newline"]),
+            PERCEPTION_CMD_TIMEOUT,
+        )
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty() && !Self::looks_like_secret(s))
+        .map(|s| Self::truncate_str(&s, 280));
+
+        let clipboard_text_preview = if mime_types.iter().any(|m| m.starts_with("text/plain")) {
+            run_output_with_timeout(
+                Command::new("wl-paste").arg("--no-newline"),
+                PERCEPTION_CMD_TIMEOUT,
+            )
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .filter(|s| !s.is_empty() && !Self::looks_like_secret(s))
-            .map(|s| Self::truncate_str(&s, 280));
-
-        let clipboard_text_preview = if mime_types.iter().any(|m| m.starts_with("text/plain")) {
-            Command::new("wl-paste")
-                .arg("--no-newline")
-                .output()
-                .ok()
-                .filter(|o| o.status.success())
-                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-                .filter(|s| !s.is_empty() && !Self::looks_like_secret(s))
-                .map(|s| Self::truncate_str(&s, 280))
+            .map(|s| Self::truncate_str(&s, 280))
         } else {
             None
         };
@@ -204,17 +259,35 @@ impl PerceptionEngine {
         }
     }
 
-    /// Deterministic secret pattern redaction before any model sees clipboard text.
-    fn looks_like_secret(text: &str) -> bool {
+    /// Deterministic structural secret check before any model sees clipboard text (INV-D04).
+    pub(crate) fn looks_like_secret(text: &str) -> bool {
         let lower = text.to_lowercase();
-        lower.contains("-----begin openssh private key-----")
+        if lower.contains("-----begin openssh private key-----")
             || lower.contains("-----begin pgp private key")
+            || lower.contains("-----begin private key-----")
             || lower.contains("age-secret-key-")
-            || (!text.contains(' ')
-                && text.len() >= 24
-                && text.chars().any(|c| c.is_ascii_digit())
-                && text.chars().any(|c| c.is_ascii_uppercase())
-                && text.chars().any(|c| c.is_ascii_punctuation()))
+        {
+            return true;
+        }
+        // Kreditkarten-Struktur (13–19 Ziffern mit optionalen Leerzeichen/Bindestrichen).
+        let compact_digits: String = text.chars().filter(|c| !matches!(c, ' ' | '-')).collect();
+        if (13..=19).contains(&compact_digits.len())
+            && compact_digits.chars().all(|c| c.is_ascii_digit())
+        {
+            return true;
+        }
+        // Hohentropie-Einzeltoken (>= 20 Zeichen, ohne Leerzeichen, >= 3 Zeichenklassen).
+        let trimmed = text.trim();
+        if !trimmed.contains(char::is_whitespace) && trimmed.chars().count() >= 20 {
+            let classes = u8::from(trimmed.chars().any(|c| c.is_ascii_lowercase()))
+                + u8::from(trimmed.chars().any(|c| c.is_ascii_uppercase()))
+                + u8::from(trimmed.chars().any(|c| c.is_ascii_digit()))
+                + u8::from(trimmed.chars().any(|c| c.is_ascii_punctuation()));
+            if classes >= 3 {
+                return true;
+            }
+        }
+        false
     }
 
     fn truncate_str(s: &str, max_chars: usize) -> String {
@@ -245,8 +318,8 @@ impl PerceptionEngine {
         }
 
         let mut journal_events = Vec::new();
-        let out = Command::new("journalctl")
-            .args([
+        let out = run_output_with_timeout(
+            Command::new("journalctl").args([
                 "--user",
                 "-p",
                 "err",
@@ -256,10 +329,11 @@ impl PerceptionEngine {
                 "--quiet",
                 "--no-pager",
                 "--output=short-iso",
-            ])
-            .output();
+            ]),
+            PERCEPTION_CMD_TIMEOUT,
+        );
 
-        if let Ok(output) = out {
+        if let Some(output) = out {
             if output.status.success() {
                 let text = String::from_utf8_lossy(&output.stdout);
                 for line in text.lines() {
@@ -672,5 +746,32 @@ impl PerceptionEngine {
             *guard = Some((Instant::now(), home_dir.to_string(), vitals.clone()));
         }
         vitals
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secret_check_catches_spaced_digits_and_mixed_tokens() {
+        assert!(PerceptionEngine::looks_like_secret("4532 1234 5678 9010"));
+        assert!(PerceptionEngine::looks_like_secret("AbcDefGhiJklMnoPqrs12"));
+        assert!(!PerceptionEngine::looks_like_secret("hello world notes"));
+    }
+
+    #[test]
+    fn sensor_command_timeout_kills_slow_process() {
+        let sleep_bin = crate::harness::resolve_system_bin("sleep");
+        if !std::path::Path::new(&sleep_bin).exists() {
+            return;
+        }
+        let start = Instant::now();
+        let out = run_output_with_timeout(
+            Command::new(&sleep_bin).arg("5"),
+            Duration::from_millis(120),
+        );
+        assert!(out.is_none());
+        assert!(start.elapsed() < Duration::from_secs(2));
     }
 }

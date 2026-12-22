@@ -123,15 +123,13 @@ in
   nix.settings.trusted-users = [ "root" "@wheel" ];
   nix.settings.auto-optimise-store = true;
 
-  # Zusätzliche binäre Caches für Desktop-Komponenten (Niri Compositor, Affinity/Creator Tools).
+  # Zusätzlicher binärer Cache für Desktop-Komponenten (Niri Compositor).
   # Gewährleistet Cache-Hits auf allen Maschinen (inkl. frischer Installationen) ohne interaktive Abfrage.
   nix.settings.extra-substituters = [
     "https://niri.cachix.org"
-    "https://cache.forall.systems"
   ];
   nix.settings.extra-trusted-public-keys = [
     "niri.cachix.org-1:Wv0OmO7PsuocRKzfDoJ3mulSl7Z6oezYhGhR+3W2964="
-    "cache.forall.systems:5PmD7QO4MSF8YgyRZtkSGXRDo96H3bybIf2SsQh8ScI="
   ];
 
   nix.gc = {

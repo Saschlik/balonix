@@ -9,7 +9,7 @@ Consolidated, single source of truth for:
 import os
 import re
 import subprocess
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
 # Validated FOSS 3D HRTF Profiles (OpenAL Soft, MIT KEMAR & SADIE II Apache-2.0)
 PROFILE_LABELS = {
@@ -47,12 +47,17 @@ class AudioDomain:
     """Unified PipeWire & Spatial Audio Controller for BalonixOS."""
 
     @staticmethod
-    def _run_cmd(cmd: List[str], timeout: float = 2.0) -> str:
+    def _run_cmd_status(cmd: List[str], timeout: float = 2.0) -> Tuple[bool, str, str]:
         try:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-            return res.stdout.strip()
-        except Exception:
-            return ""
+            return res.returncode == 0, res.stdout.strip(), res.stderr.strip()
+        except Exception as exc:
+            return False, "", str(exc)
+
+    @classmethod
+    def _run_cmd(cls, cmd: List[str], timeout: float = 2.0) -> str:
+        ok, stdout, _ = cls._run_cmd_status(cmd, timeout=timeout)
+        return stdout if ok else ""
 
     @classmethod
     def notify(cls, title: str, message: str, urgency: str = "normal") -> None:
@@ -163,13 +168,22 @@ class AudioDomain:
         else:
             formatted = val_str
 
-        res = cls._run_cmd(["wpctl", "set-volume", target, formatted])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-volume", target, formatted])
+        if not ok:
+            return {
+                "success": False,
+                "target": target,
+                "value": formatted,
+                "error": err or "wpctl set-volume fehlgeschlagen",
+            }
         return {"success": True, "target": target, "value": formatted}
 
     @classmethod
     def toggle_mute(cls, target: str = "@DEFAULT_AUDIO_SINK@") -> Dict[str, Any]:
         """Toggles mute state for target device."""
-        cls._run_cmd(["wpctl", "set-mute", target, "toggle"])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-mute", target, "toggle"])
+        if not ok:
+            return {"success": False, "target": target, "error": err or "wpctl set-mute fehlgeschlagen"}
         return {"success": True, "target": target}
 
     @classmethod
@@ -183,7 +197,9 @@ class AudioDomain:
 
         if len(sinks) == 1:
             s = sinks[0]
-            cls._run_cmd(["wpctl", "set-default", str(s["id"])])
+            ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(s["id"])])
+            if not ok:
+                return {"success": False, "error": err or "wpctl set-default fehlgeschlagen"}
             cls.notify("Aktiver Ausgang", s["name"])
             return {"success": True, "current": s}
 
@@ -195,7 +211,9 @@ class AudioDomain:
 
         next_idx = (cur_idx + 1) % len(sinks)
         target = sinks[next_idx]
-        cls._run_cmd(["wpctl", "set-default", str(target["id"])])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(target["id"])])
+        if not ok:
+            return {"success": False, "error": err or "wpctl set-default fehlgeschlagen"}
         cls.notify("Ausgang gewechselt", target["name"])
         return {"success": True, "previous_index": cur_idx, "current": target}
 
@@ -210,7 +228,9 @@ class AudioDomain:
 
         if len(sources) == 1:
             s = sources[0]
-            cls._run_cmd(["wpctl", "set-default", str(s["id"])])
+            ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(s["id"])])
+            if not ok:
+                return {"success": False, "error": err or "wpctl set-default fehlgeschlagen"}
             cls.notify("Aktives Mikrofon", s["name"])
             return {"success": True, "current": s}
 
@@ -222,18 +242,24 @@ class AudioDomain:
 
         next_idx = (cur_idx + 1) % len(sources)
         target = sources[next_idx]
-        cls._run_cmd(["wpctl", "set-default", str(target["id"])])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(target["id"])])
+        if not ok:
+            return {"success": False, "error": err or "wpctl set-default fehlgeschlagen"}
         cls.notify("Mikrofon gewechselt", target["name"])
         return {"success": True, "previous_index": cur_idx, "current": target}
 
     @classmethod
     def set_default_sink(cls, sink_id: int) -> Dict[str, Any]:
-        cls._run_cmd(["wpctl", "set-default", str(sink_id)])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(sink_id)])
+        if not ok:
+            return {"success": False, "sink_id": sink_id, "error": err or "wpctl set-default fehlgeschlagen"}
         return {"success": True, "sink_id": sink_id}
 
     @classmethod
     def set_default_source(cls, source_id: int) -> Dict[str, Any]:
-        cls._run_cmd(["wpctl", "set-default", str(source_id)])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(source_id)])
+        if not ok:
+            return {"success": False, "source_id": source_id, "error": err or "wpctl set-default fehlgeschlagen"}
         return {"success": True, "source_id": source_id}
 
     # ── 3D HRTF Spatial Audio ──────────────────────────────────────────
@@ -370,7 +396,9 @@ class AudioDomain:
         if not s:
             cls.notify("Audio-Ausgang", "Kein passendes Audio-Gerät gefunden.", urgency="low")
             return {"success": False, "error": "Kein passendes Audio-Gerät gefunden."}
-        cls._run_cmd(["wpctl", "set-default", str(s["id"])])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(s["id"])])
+        if not ok:
+            return {"success": False, "sink": s, "error": err or "wpctl set-default fehlgeschlagen"}
         cls.notify("Audio-Ausgang gewechselt", s["name"])
         return {"success": True, "sink": s}
 
@@ -381,7 +409,9 @@ class AudioDomain:
         if not s:
             cls.notify("Mikrofon", "Kein passendes Mikrofon gefunden.", urgency="low")
             return {"success": False, "error": "Kein passendes Mikrofon gefunden."}
-        cls._run_cmd(["wpctl", "set-default", str(s["id"])])
+        ok, _, err = cls._run_cmd_status(["wpctl", "set-default", str(s["id"])])
+        if not ok:
+            return {"success": False, "source": s, "error": err or "wpctl set-default fehlgeschlagen"}
         cls.notify("Mikrofon gewechselt", s["name"])
         return {"success": True, "source": s}
 
@@ -394,8 +424,10 @@ class AudioDomain:
         target_pid = cls.resolve_profile(profile_id)
         if target_pid == "Stereo" or profile_id.lower() in ("stereo", "disable", "off", "none"):
             res = subprocess.run(["python3", helper_script, "disable"], capture_output=True, text=True)
+            if res.returncode != 0:
+                return {"success": False, "profile": "Stereo", "error": res.stderr.strip() or "Fehler beim Deaktivieren"}
             cls.notify("3D Audio", "Surround deaktiviert (Stereo)")
-            return {"success": res.returncode == 0, "profile": "Stereo"}
+            return {"success": True, "profile": "Stereo"}
 
         if target_pid not in PROFILE_LABELS:
             return {"success": False, "error": f"Ungültiges Profil '{target_pid}'."}

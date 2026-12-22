@@ -578,11 +578,34 @@ fn try_route_local_file(home_dir: &str, wdir: Option<&str>, raw: &str) -> Option
         });
     }
 
+    // INV-P10: Canonicalize BEFORE checking existence/zones so symlinks into `~/.ssh`
+    // or `platform/` are caught and blocked even when routed through `~/Pictures/link/...`.
+    if fs::symlink_metadata(&expanded).is_ok() && !expanded.exists() {
+        return Some(PlumbVerdict::BlockedForbiddenPath {
+            reason: "Defekter symbolischer Link ist für Plumber gesperrt.".to_string(),
+        });
+    }
     if !expanded.exists() {
         return None;
     }
+    let canonical = match fs::canonicalize(&expanded) {
+        Ok(c) => c,
+        Err(_) => {
+            return Some(PlumbVerdict::BlockedForbiddenPath {
+                reason: "Pfad konnte nicht sicher aufgelöst werden.".to_string(),
+            });
+        }
+    };
+    let canonical_str = canonical.to_string_lossy().to_string();
+    if SafetyCage::classify_path_zone(&canonical_str) == SafetyZone::BlackForbidden
+        || SafetyCage::is_sensitive_user_path(&canonical_str)
+    {
+        return Some(PlumbVerdict::BlockedForbiddenPath {
+            reason: "Sicherheits-Grenze: Symlink verweist auf einen geschützten Pfad.".to_string(),
+        });
+    }
 
-    let ext = expanded
+    let ext = canonical
         .extension()
         .and_then(|e| e.to_str())
         .map(|s| s.to_lowercase())
@@ -619,6 +642,22 @@ fn try_route_local_file(home_dir: &str, wdir: Option<&str>, raw: &str) -> Option
         column,
         score: None,
     })
+}
+
+fn verify_plumber_open_target(target: &str) -> Result<PathBuf, String> {
+    let p = Path::new(target);
+    if target.starts_with('-') || p.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err("Ungültiges Plumber-Dateiziel.".to_string());
+    }
+    let canon = fs::canonicalize(p)
+        .map_err(|e| format!("Plumber-Dateiziel konnte nicht aufgelöst werden: {}", e))?;
+    let canon_str = canon.to_string_lossy();
+    if SafetyCage::classify_path_zone(&canon_str) == SafetyZone::BlackForbidden
+        || SafetyCage::is_sensitive_user_path(&canon_str)
+    {
+        return Err("Sicherheits-Grenze: Geschützter Zielpfad wurde blockiert.".to_string());
+    }
+    Ok(canon)
 }
 
 /// Executes a routed verdict safely (`dry_run = true` performs zero side effects).
@@ -689,7 +728,23 @@ pub fn execute_verdict(
             }
             Ok(format!("✓ {} (HEX in Zwischenablage kopiert)", preview_de))
         }
-        "web_open" | "comms" | "image_view" | "design_open" | "editor_open" => {
+        "web_open" => {
+            let safe_url = SafetyCage::validate_public_web_url(target)
+                .map_err(|e| format!("Sicherheits-Blockade (SSRF): {}", e))?;
+            let opener = resolve_system_bin("xdg-open");
+            Command::new(opener)
+                .arg(safe_url)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("xdg-open fehlgeschlagen: {}", e))?;
+            Ok(format!("✓ {}", preview_de))
+        }
+        "comms" => {
+            if !target.starts_with("mailto:") {
+                return Err("Ungültiges Kommunikationsziel (nur mailto: erlaubt).".to_string());
+            }
             let opener = resolve_system_bin("xdg-open");
             Command::new(opener)
                 .arg(target)
@@ -700,7 +755,20 @@ pub fn execute_verdict(
                 .map_err(|e| format!("xdg-open fehlgeschlagen: {}", e))?;
             Ok(format!("✓ {}", preview_de))
         }
+        "image_view" | "design_open" | "editor_open" => {
+            let canon = verify_plumber_open_target(target)?;
+            let opener = resolve_system_bin("xdg-open");
+            Command::new(opener)
+                .arg(canon)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| format!("xdg-open fehlgeschlagen: {}", e))?;
+            Ok(format!("✓ {}", preview_de))
+        }
         "pdf_view" => {
+            let canon = verify_plumber_open_target(target)?;
             let viewer = resolve_system_bin("zathura");
             let bin = if Path::new(&viewer).exists() {
                 viewer
@@ -708,7 +776,7 @@ pub fn execute_verdict(
                 resolve_system_bin("xdg-open")
             };
             Command::new(bin)
-                .args(["--", target])
+                .args(["--", &canon.to_string_lossy()])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -717,9 +785,10 @@ pub fn execute_verdict(
             Ok(format!("✓ {}", preview_de))
         }
         "media_play" => {
+            let canon = verify_plumber_open_target(target)?;
             let mpv = resolve_system_bin("mpv");
             Command::new(mpv)
-                .args(["--", target])
+                .args(["--", &canon.to_string_lossy()])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

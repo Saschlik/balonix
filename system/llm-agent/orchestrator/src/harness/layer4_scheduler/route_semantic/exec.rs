@@ -4,13 +4,14 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use super::catalog_index::{is_safe_green_catalog_action, load_catalog_index};
+use super::catalog_index::{is_safe_green_catalog_action, load_catalog_index_for_head};
 use super::{
     decide_semantic_route_with_vector_os, match_vector_os_scores, query_has_numeric_param,
     SemanticDecision, SemanticRouteFlags, VECTOR_OS_SUBACTION_FLOOR, VECTOR_OS_TIE_MARGIN,
 };
 use crate::harness::layer3_perception::FocusedWindowContext;
-use crate::harness::layer4_intent::{IntentSignal, SemanticRouter};
+use crate::harness::layer4_intent::vector_head::active_verified_head;
+use crate::harness::layer4_intent::{IntentSignal, IntentSource, SemanticRouter};
 use crate::harness::layer4_scheduler::dispatch::format_hardware_telemetry_report;
 use crate::harness::layer4_scheduler::helpers::finalize_response;
 use crate::harness::layer4_scheduler::types::{AbChoiceOption, HarnessRouteResponse};
@@ -26,7 +27,7 @@ pub(in crate::harness::layer4_scheduler) fn execute_catalog_action(
     action_id: &str,
     title_hint: Option<&str>,
 ) -> Result<String, String> {
-    let index = load_catalog_index(home_dir).ok_or_else(|| {
+    let index = load_catalog_index_for_head(home_dir, None).ok_or_else(|| {
         "Katalog-Index nicht verfügbar - Aktion wird nicht ausgeführt.".to_string()
     })?;
     if !is_safe_green_catalog_action(action_id, &index) {
@@ -167,9 +168,12 @@ pub(in crate::harness::layer4_scheduler) fn try_execute_semantic_stage1(
     focused_app_id: Option<String>,
     flags: SemanticRouteFlags,
 ) -> Option<HarnessRouteResponse> {
+    let active_head = signal
+        .filter(|s| s.source == IntentSource::VectorHead)
+        .and_then(|_| active_verified_head());
     let catalog = signal
         .filter(|s| s.is_semantic() && s.query_vec.is_some())
-        .and_then(|_| load_catalog_index(home_dir));
+        .and_then(|_| load_catalog_index_for_head(home_dir, active_head.as_deref()));
 
     let vector_os_scores: Vec<(&'static str, f32)> = signal
         .filter(|s| s.is_semantic())
@@ -182,7 +186,7 @@ pub(in crate::harness::layer4_scheduler) fn try_execute_semantic_stage1(
 
     let vec_slice = (!vector_os_scores.is_empty()).then_some(vector_os_scores.as_slice());
     let decision =
-        decide_semantic_route_with_vector_os(query, signal, catalog.as_ref(), vec_slice, flags);
+        decide_semantic_route_with_vector_os(query, signal, catalog.as_deref(), vec_slice, flags);
 
     match decision {
         SemanticDecision::ChitchatReply(reply) => Some(finalize_response(

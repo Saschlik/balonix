@@ -1,7 +1,8 @@
 //! M2.3 Prompt-Injection Firewall, Taint-Tracking & Power-Confirm Tokens.
 
-use super::{CognitiveMode, InjectionFirewallVerdict, SafetyCage, SafetyZone};
+use super::{state_io, CognitiveMode, InjectionFirewallVerdict, SafetyCage, SafetyZone};
 use std::fs;
+use std::path::{Component, Path};
 
 impl SafetyCage {
     /// De-obfuscates letter-spaced or punctuation-separated prompt payloads
@@ -432,22 +433,61 @@ impl SafetyCage {
             });
 
         if let Some(arg) = path_candidate {
-            let trimmed_arg = arg.split('|').next().unwrap_or("").trim();
-            let arg_low = trimmed_arg.to_lowercase();
-            if arg_low.starts_with("http://") || arg_low.starts_with("https://") {
-                if let Err(reason) = Self::validate_public_web_url(trimmed_arg) {
-                    return Some(format!("🛡️ Balonix Safety-Gate (SSRF-Schutz): {}", reason));
+            // INV-G03 & INV-P03: validate EVERY `|`-separated segment, expanding and
+            // canonicalizing existing paths (or nearest existing ancestor) so symlinks
+            // and secondary segments cannot slip past the firewall.
+            let home = std::env::var("HOME").unwrap_or_default();
+            for raw_seg in arg.split('|') {
+                let trimmed_seg = raw_seg.trim();
+                if trimmed_seg.is_empty() {
+                    continue;
                 }
-            } else if arg_low != "clipboard"
-                && arg_low != "zwischenablage"
-                && (trimmed_arg.contains("..")
-                    || Self::classify_path_zone(trimmed_arg) == SafetyZone::BlackForbidden
-                    || Self::is_sensitive_user_path(trimmed_arg))
-            {
-                return Some(format!(
-                    "🛡️ Balonix Safety-Gate (Pfadschutz): Zugriff auf »{}« blockiert.",
-                    trimmed_arg
-                ));
+                let seg_low = trimmed_seg.to_lowercase();
+                if seg_low.starts_with("http://") || seg_low.starts_with("https://") {
+                    if let Err(reason) = Self::validate_public_web_url(trimmed_seg) {
+                        return Some(format!("🛡️ Balonix Safety-Gate (SSRF-Schutz): {}", reason));
+                    }
+                    continue;
+                }
+                if seg_low == "clipboard" || seg_low == "zwischenablage" {
+                    continue;
+                }
+                let normalized_seg = trimmed_seg.replace('\\', "/");
+                let has_parent_dir = Path::new(&normalized_seg)
+                    .components()
+                    .any(|c| matches!(c, Component::ParentDir));
+                let mut forbidden = has_parent_dir
+                    || Self::classify_path_zone(&normalized_seg) == SafetyZone::BlackForbidden
+                    || Self::is_sensitive_user_path(&normalized_seg);
+
+                if !forbidden && !home.is_empty() {
+                    let expanded = Self::expand_user_path_lexical(&home, &normalized_seg);
+                    if let Ok(canon) = fs::canonicalize(&expanded) {
+                        let cs = canon.to_string_lossy();
+                        forbidden = Self::classify_path_zone(&cs) == SafetyZone::BlackForbidden
+                            || Self::is_sensitive_user_path(&cs);
+                    } else {
+                        let mut anc = expanded.parent();
+                        while let Some(a) = anc {
+                            if let Ok(ca) = fs::canonicalize(a) {
+                                let cs = ca.to_string_lossy();
+                                if Self::classify_path_zone(&cs) == SafetyZone::BlackForbidden
+                                    || Self::is_sensitive_user_path(&cs)
+                                {
+                                    forbidden = true;
+                                }
+                                break;
+                            }
+                            anc = a.parent();
+                        }
+                    }
+                }
+                if forbidden {
+                    return Some(format!(
+                        "🛡️ Balonix Safety-Gate (Pfadschutz): Zugriff auf »{}« blockiert.",
+                        trimmed_seg
+                    ));
+                }
             }
         }
 
@@ -455,8 +495,14 @@ impl SafetyCage {
             .get("web read ".len()..)
             .filter(|_| cmd_lower.starts_with("web read "))
         {
-            if let Err(reason) = Self::validate_public_web_url(url_arg) {
-                return Some(format!("🛡️ Balonix Safety-Gate (SSRF-Schutz): {}", reason));
+            for raw_seg in url_arg.split('|') {
+                let seg = raw_seg.trim();
+                if seg.is_empty() {
+                    continue;
+                }
+                if let Err(reason) = Self::validate_public_web_url(seg) {
+                    return Some(format!("🛡️ Balonix Safety-Gate (SSRF-Schutz): {}", reason));
+                }
             }
         }
 
@@ -473,65 +519,124 @@ impl SafetyCage {
         None
     }
 
-    /// Erstellt ein zeitlich begrenztes Bestätigungs-Token (60s) für `power reboot|poweroff`.
-    pub fn issue_power_confirm_token(home_dir: &str, action: &str) {
-        let state_dir = format!(
-            "{}/.local/share/balonix/state",
-            home_dir.trim_end_matches('/')
-        );
-        let _ = fs::create_dir_all(&state_dir);
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let payload = serde_json::json!({
-            "action": action.trim().to_lowercase(),
-            "expires_epoch": now + 60
-        });
-        let path = format!("{}/pending_power_confirm.json", state_dir);
-        let _ = fs::write(path, payload.to_string());
+    fn normalize_power_action(action: &str) -> Option<&'static str> {
+        match action.trim().to_lowercase().as_str() {
+            "reboot" => Some("reboot"),
+            "poweroff" => Some("poweroff"),
+            _ => None,
+        }
     }
 
-    /// Prüft ohne Konsum, ob ein gültiges Power-Confirm-Token vorliegt.
+    fn power_token_path(home_dir: &str) -> std::path::PathBuf {
+        Path::new(home_dir.trim_end_matches('/'))
+            .join(".local/share/balonix/state/pending_power_confirm.json")
+    }
+
+    fn validate_power_token_json(raw: &str, expected_action: &str, now: u64) -> bool {
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) else {
+            return false;
+        };
+        let action_ok = val.get("action").and_then(|v| v.as_str()) == Some(expected_action);
+        let nonce_ok = val
+            .get("nonce")
+            .and_then(|v| v.as_str())
+            .is_some_and(|n| n.len() >= 16 && n.bytes().all(|b| b.is_ascii_hexdigit()));
+        let issued = val.get("issued_epoch").and_then(|v| v.as_u64());
+        let expires = val.get("expires_epoch").and_then(|v| v.as_u64());
+        let window_ok = match (issued, expires) {
+            (Some(iss), Some(exp)) => iss <= now && now <= exp && exp.saturating_sub(iss) <= 60,
+            _ => false,
+        };
+        action_ok && nonce_ok && window_ok
+    }
+
+    /// Erstellt ein atomares, einmaliges, auf Aktion & 60s begrenztes Bestätigungs-Token
+    /// mit kryptografischer Nonce (`0o600`, `O_NOFOLLOW`) für `power reboot|poweroff`.
+    pub fn issue_power_confirm_token(home_dir: &str, action: &str) {
+        if home_dir.is_empty() {
+            return;
+        }
+        let Some(scoped_action) = Self::normalize_power_action(action) else {
+            return;
+        };
+        let path = Self::power_token_path(home_dir);
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        }
+        let now = state_io::now_epoch_secs();
+        let payload = serde_json::json!({
+            "action": scoped_action,
+            "nonce": state_io::random_nonce_hex(),
+            "issued_epoch": now,
+            "expires_epoch": now.saturating_add(60),
+        });
+        if let Err(e) = state_io::atomic_write_private(&path, payload.to_string().as_bytes()) {
+            eprintln!(
+                "[SafetyCage] Power-Confirm-Token konnte nicht gespeichert werden: {}",
+                e
+            );
+        }
+    }
+
+    /// Prüft ohne Konsum, ob ein gültiges, nicht-abgelaufenes Power-Confirm-Token vorliegt.
     pub fn has_valid_power_confirm_token(home_dir: &str, action: &str) -> bool {
         if home_dir.is_empty() {
             return false;
         }
-        let path = format!(
-            "{}/.local/share/balonix/state/pending_power_confirm.json",
-            home_dir.trim_end_matches('/')
-        );
-        let Ok(raw) = fs::read_to_string(&path) else {
+        let Some(scoped_action) = Self::normalize_power_action(action) else {
             return false;
         };
-        let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        let path = Self::power_token_path(home_dir);
+        let Ok(raw) = state_io::read_no_follow(&path) else {
             return false;
         };
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(u64::MAX);
-        val.get("action").and_then(|v| v.as_str()) == Some(action.trim().to_lowercase().as_str())
-            && val
-                .get("expires_epoch")
-                .and_then(|v| v.as_u64())
-                .is_some_and(|exp| now <= exp)
+        Self::validate_power_token_json(&raw, scoped_action, state_io::now_epoch_secs())
     }
 
-    /// Prüft und verbraucht das einmalige Power-Confirm-Token atomar.
+    /// Prüft und verbraucht das einmalige Power-Confirm-Token atomar per `rename()`-Claim
+    /// (kein TOCTOU-Fenster: von zwei parallelen Aufrufen gewinnt exakt einer).
     pub fn consume_power_confirm_token(home_dir: &str, action: &str) -> Result<(), String> {
-        let valid = Self::has_valid_power_confirm_token(home_dir, action);
-        let path = format!(
-            "{}/.local/share/balonix/state/pending_power_confirm.json",
-            home_dir.trim_end_matches('/')
-        );
-        let _ = fs::remove_file(&path);
-        if valid {
+        let Some(scoped_action) = Self::normalize_power_action(action) else {
+            return Err(format!(
+                "Sicherheits-Blockade: Unbekannte Power-Aktion `{}`.",
+                action
+            ));
+        };
+        if home_dir.is_empty() {
+            return Err("Sicherheits-Blockade: Kein Benutzerverzeichnis gesetzt.".to_string());
+        }
+        let path = Self::power_token_path(home_dir);
+        if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+            let _ = fs::remove_file(&path);
+            return Err("Sicherheits-Blockade: Power-Confirm-Token war ein Symlink.".to_string());
+        }
+        let claim = path.with_file_name(format!(
+            "pending_power_confirm.claim.{}.{}",
+            std::process::id(),
+            state_io::random_nonce_hex()
+        ));
+        if fs::rename(&path, &claim).is_err() {
+            return Err(format!(
+                "Sicherheits-Blockade: Für `power {}` liegt keine gültige Bestätigung vor.",
+                scoped_action
+            ));
+        }
+        let raw_res = state_io::read_no_follow(&claim);
+        let _ = fs::remove_file(&claim);
+        let Ok(raw) = raw_res else {
+            return Err(format!(
+                "Sicherheits-Blockade: Für `power {}` liegt keine lesbare Bestätigung vor.",
+                scoped_action
+            ));
+        };
+        if Self::validate_power_token_json(&raw, scoped_action, state_io::now_epoch_secs()) {
             Ok(())
         } else {
             Err(format!(
-                "Sicherheits-Blockade: Für `power {}` liegt keine gültige Bestätigung vor.",
-                action
+                "Sicherheits-Blockade: Bestätigungs-Token für `power {}` ist abgelaufen oder ungültig.",
+                scoped_action
             ))
         }
     }

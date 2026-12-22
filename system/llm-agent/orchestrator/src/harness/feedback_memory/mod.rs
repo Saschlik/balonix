@@ -14,7 +14,7 @@
 use crate::harness::layer4_intent::cosine;
 use crate::harness::layer4_scheduler::helpers::finalize_response;
 use crate::harness::layer4_scheduler::types::{AbChoiceOption, HarnessRouteResponse};
-use crate::harness::layer5_safety::{SafetyCage, SafetyZone, UndoTransaction};
+use crate::harness::layer5_safety::{state_io, SafetyCage, SafetyZone, UndoTransaction};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -368,36 +368,55 @@ impl FeedbackMemoryStore {
         self.state_dir.join("last_executed_action.json")
     }
 
-    pub fn load_entries(&self) -> Vec<FeedbackMemoryEntry> {
-        let p = self.memory_path();
-        if !p.exists() {
-            return Vec::new();
-        }
-        fs::read_to_string(&p)
-            .ok()
-            .and_then(|s| serde_json::from_str::<Vec<FeedbackMemoryEntry>>(&s).ok())
-            .unwrap_or_default()
+    fn lock_path(&self) -> PathBuf {
+        self.state_dir.join("feedback_memory.lock")
     }
 
-    fn save_entries(&self, entries: &[FeedbackMemoryEntry]) {
+    fn last_action_lock_path(&self) -> PathBuf {
+        self.state_dir.join("last_executed_action.lock")
+    }
+
+    fn load_entries_unlocked(&self) -> Vec<FeedbackMemoryEntry> {
         let p = self.memory_path();
-        let tmp = p.with_extension("json.tmp");
-        if let Ok(json) = serde_json::to_string_pretty(entries) {
-            if fs::write(&tmp, json).is_ok() {
-                let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-                let _ = fs::rename(&tmp, &p);
+        if fs::symlink_metadata(&p).is_err() {
+            return Vec::new();
+        }
+        let Ok(raw) = state_io::read_no_follow(&p) else {
+            return Vec::new();
+        };
+        match serde_json::from_str::<Vec<FeedbackMemoryEntry>>(&raw) {
+            Ok(v) => v,
+            Err(_) => {
+                // INV-S04: never silently wipe corrupt feedback memory; preserve with timestamp.
+                state_io::preserve_corrupt_file(&p);
+                Vec::new()
             }
         }
     }
 
+    pub fn load_entries(&self) -> Vec<FeedbackMemoryEntry> {
+        self.load_entries_unlocked()
+    }
+
+    fn save_entries_unlocked(&self, entries: &[FeedbackMemoryEntry]) -> Result<(), String> {
+        let json = serde_json::to_string_pretty(entries)
+            .map_err(|e| format!("Feedback-Memory serialisieren fehlgeschlagen: {}", e))?;
+        state_io::atomic_write_private(&self.memory_path(), json.as_bytes())
+    }
+
     pub fn load_last_action(&self) -> Option<LastExecutedAction> {
         let p = self.last_action_path();
-        if !p.exists() {
+        if fs::symlink_metadata(&p).is_err() {
             return None;
         }
-        fs::read_to_string(&p)
-            .ok()
-            .and_then(|s| serde_json::from_str::<LastExecutedAction>(&s).ok())
+        let raw = state_io::read_no_follow(&p).ok()?;
+        match serde_json::from_str::<LastExecutedAction>(&raw) {
+            Ok(v) => Some(v),
+            Err(_) => {
+                state_io::preserve_corrupt_file(&p);
+                None
+            }
+        }
     }
 
     pub fn record_last_action(
@@ -418,17 +437,17 @@ impl FeedbackMemoryStore {
             query_vec,
         };
         let p = self.last_action_path();
-        let tmp = p.with_extension("json.tmp");
-        if let Ok(json) = serde_json::to_string_pretty(&item) {
-            if fs::write(&tmp, json).is_ok() {
-                let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-                let _ = fs::rename(&tmp, &p);
+        let _ = state_io::with_file_lock(&self.last_action_lock_path(), || {
+            if let Ok(json) = serde_json::to_string_pretty(&item) {
+                if let Err(e) = state_io::atomic_write_private(&p, json.as_bytes()) {
+                    eprintln!("[FeedbackMemory] record_last_action fehlgeschlagen: {}", e);
+                }
             }
-        }
+        });
     }
 
     /// Records a user contradiction (`Undone` or `Discarded`), merging with an existing
-    /// equivalent entry so `revert_count` increments cleanly.
+    /// equivalent entry so `revert_count` increments cleanly. Returns `None` if saving fails.
     pub fn record_contradiction(
         &self,
         kind: FeedbackKind,
@@ -452,63 +471,73 @@ impl FeedbackMemoryStore {
         let q_norm = normalize_phrase(phrase);
         let tokens = extract_meaningful_tokens(&format!("{} {}", phrase, summary));
 
-        let mut entries = self.load_entries();
+        state_io::with_file_lock(&self.lock_path(), || {
+            let mut entries = self.load_entries_unlocked();
 
-        if let Some(existing) = entries.iter_mut().find(|e| {
-            score_entry_against_query(&q_norm, &tokens, resolved_vec.as_deref(), e).is_some()
-        }) {
-            existing.kind = kind;
-            existing.revert_count = existing.revert_count.saturating_add(1);
-            existing.last_reverted_epoch = now;
-            existing.suppressed_until_epoch = 0;
-            if !phrase.is_empty() {
-                existing.raw_phrase = phrase.to_string();
+            if let Some(existing) = entries.iter_mut().find(|e| {
+                score_entry_against_query(&q_norm, &tokens, resolved_vec.as_deref(), e).is_some()
+            }) {
+                existing.kind = kind;
+                existing.revert_count = existing.revert_count.saturating_add(1);
+                existing.last_reverted_epoch = now;
+                existing.suppressed_until_epoch = 0;
+                if !phrase.is_empty() {
+                    existing.raw_phrase = phrase.to_string();
+                }
+                if !summary.is_empty() {
+                    existing.action_summary = summary.to_string();
+                }
+                if let Some(aid) = action_id {
+                    existing.action_id = Some(aid.to_string());
+                }
+                if resolved_vec.is_some() {
+                    existing.query_vec = resolved_vec;
+                }
+                existing.normalized_tokens = tokens;
+                let updated = existing.clone();
+                if let Err(e) = self.save_entries_unlocked(&entries) {
+                    eprintln!("[FeedbackMemory] Speichern fehlgeschlagen: {}", e);
+                    return None;
+                }
+                return Some(updated);
             }
-            if !summary.is_empty() {
-                existing.action_summary = summary.to_string();
+
+            let next_num = entries
+                .iter()
+                .filter_map(|e| e.id.strip_prefix("fb_")?.parse::<u64>().ok())
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1);
+
+            let entry = FeedbackMemoryEntry {
+                id: format!("fb_{}", next_num),
+                kind,
+                raw_phrase: phrase.to_string(),
+                normalized_tokens: tokens,
+                action_summary: summary.to_string(),
+                action_id: action_id.map(str::to_string),
+                revert_count: 1,
+                confirmed_override_count: 0,
+                suppressed_until_epoch: 0,
+                last_reverted_epoch: now,
+                query_vec: resolved_vec,
+            };
+            entries.push(entry.clone());
+
+            if entries.len() > MAX_FEEDBACK_ENTRIES {
+                entries.sort_by_key(|e| e.last_reverted_epoch);
+                let drain = entries.len() - MAX_FEEDBACK_ENTRIES;
+                entries.drain(0..drain);
             }
-            if let Some(aid) = action_id {
-                existing.action_id = Some(aid.to_string());
+
+            if let Err(e) = self.save_entries_unlocked(&entries) {
+                eprintln!("[FeedbackMemory] Speichern fehlgeschlagen: {}", e);
+                return None;
             }
-            if resolved_vec.is_some() {
-                existing.query_vec = resolved_vec;
-            }
-            existing.normalized_tokens = tokens;
-            let updated = existing.clone();
-            self.save_entries(&entries);
-            return Some(updated);
-        }
-
-        let next_num = entries
-            .iter()
-            .filter_map(|e| e.id.strip_prefix("fb_")?.parse::<u64>().ok())
-            .max()
-            .unwrap_or(0)
-            .saturating_add(1);
-
-        let entry = FeedbackMemoryEntry {
-            id: format!("fb_{}", next_num),
-            kind,
-            raw_phrase: phrase.to_string(),
-            normalized_tokens: tokens,
-            action_summary: summary.to_string(),
-            action_id: action_id.map(str::to_string),
-            revert_count: 1,
-            confirmed_override_count: 0,
-            suppressed_until_epoch: 0,
-            last_reverted_epoch: now,
-            query_vec: resolved_vec,
-        };
-        entries.push(entry.clone());
-
-        if entries.len() > MAX_FEEDBACK_ENTRIES {
-            entries.sort_by_key(|e| e.last_reverted_epoch);
-            let drain = entries.len() - MAX_FEEDBACK_ENTRIES;
-            entries.drain(0..drain);
-        }
-
-        self.save_entries(&entries);
-        Some(entry)
+            Some(entry)
+        })
+        .ok()
+        .flatten()
     }
 
     fn reuse_recent_query_vec(&self, phrase: &str, summary: &str, now: u64) -> Option<Vec<f32>> {
@@ -616,57 +645,58 @@ impl FeedbackMemoryStore {
     /// Records the user's explicit `[A] Trotzdem jetzt ausführen` decision.
     /// Suppresses immediate re-prompting for both the entry and any duplicate match on `exec_query`.
     pub fn confirm_override(&self, entry_id: &str, exec_query: &str) -> bool {
-        let mut entries = self.load_entries();
-        let now = now_epoch();
-        let q_norm = normalize_phrase(exec_query);
-        let q_tokens = extract_meaningful_tokens(exec_query);
-        let mut changed = false;
+        state_io::with_file_lock(&self.lock_path(), || {
+            let mut entries = self.load_entries_unlocked();
+            let now = now_epoch();
+            let q_norm = normalize_phrase(exec_query);
+            let q_tokens = extract_meaningful_tokens(exec_query);
+            let mut changed = false;
 
-        for entry in entries.iter_mut() {
-            let is_target = entry.id == entry_id;
-            let also_matches = !q_norm.is_empty()
-                && is_entry_active(entry, now)
-                && score_entry_against_query(&q_norm, &q_tokens, None, entry).is_some();
-            if is_target || also_matches {
-                entry.confirmed_override_count = entry.confirmed_override_count.saturating_add(1);
-                entry.suppressed_until_epoch = now.saturating_add(OVERRIDE_COOLDOWN_SECS);
-                changed = true;
+            for entry in entries.iter_mut() {
+                let is_target = entry.id == entry_id;
+                let also_matches = !q_norm.is_empty()
+                    && is_entry_active(entry, now)
+                    && score_entry_against_query(&q_norm, &q_tokens, None, entry).is_some();
+                if is_target || also_matches {
+                    entry.confirmed_override_count =
+                        entry.confirmed_override_count.saturating_add(1);
+                    entry.suppressed_until_epoch = now.saturating_add(OVERRIDE_COOLDOWN_SECS);
+                    changed = true;
+                }
             }
-        }
 
-        if changed {
-            self.save_entries(&entries);
-        }
-        changed
+            changed && self.save_entries_unlocked(&entries).is_ok()
+        })
+        .unwrap_or(false)
     }
 
     /// Keeps the entry active when the user chooses `[B] Abbrechen`.
     pub fn reinforce_cancel(&self, entry_id: &str) -> bool {
-        let mut entries = self.load_entries();
-        let now = now_epoch();
-        let mut changed = false;
-        for entry in entries.iter_mut() {
-            if entry.id == entry_id {
-                entry.last_reverted_epoch = now;
-                entry.suppressed_until_epoch = 0;
-                changed = true;
+        state_io::with_file_lock(&self.lock_path(), || {
+            let mut entries = self.load_entries_unlocked();
+            let now = now_epoch();
+            let mut changed = false;
+            for entry in entries.iter_mut() {
+                if entry.id == entry_id {
+                    entry.last_reverted_epoch = now;
+                    entry.suppressed_until_epoch = 0;
+                    changed = true;
+                }
             }
-        }
-        if changed {
-            self.save_entries(&entries);
-        }
-        changed
+            changed && self.save_entries_unlocked(&entries).is_ok()
+        })
+        .unwrap_or(false)
     }
 
     pub fn delete_entry(&self, entry_id: &str) -> bool {
-        let mut entries = self.load_entries();
-        let before = entries.len();
-        entries.retain(|e| e.id != entry_id);
-        let changed = entries.len() != before;
-        if changed {
-            self.save_entries(&entries);
-        }
-        changed
+        state_io::with_file_lock(&self.lock_path(), || {
+            let mut entries = self.load_entries_unlocked();
+            let before = entries.len();
+            entries.retain(|e| e.id != entry_id);
+            let changed = entries.len() != before;
+            changed && self.save_entries_unlocked(&entries).is_ok()
+        })
+        .unwrap_or(false)
     }
 
     pub fn clear_all(&self) {

@@ -138,16 +138,18 @@ pub fn split_clauses(query: &str) -> Vec<String> {
 
     let mut clauses: Vec<String> = Vec::new();
     let mut start = 0usize;
-    let bytes = trimmed.as_bytes();
-    let mut i = 0usize;
+    let mut iter = trimmed.char_indices().peekable();
 
-    while i < trimmed.len() {
+    while let Some((i, ch)) = iter.next() {
         let rest = &trimmed[i..];
-        let rest_low = rest.to_lowercase();
+        let rest_bytes = rest.as_bytes();
 
-        let sep_len = if rest.starts_with(';') || rest.starts_with(',') {
+        let sep_len = if ch == ';' || ch == ',' {
             Some(1)
-        } else if rest_low.starts_with(" und ") || rest_low.starts_with(" and ") {
+        } else if rest_bytes.len() >= 5
+            && (rest_bytes[..5].eq_ignore_ascii_case(b" und ")
+                || rest_bytes[..5].eq_ignore_ascii_case(b" and "))
+        {
             let left = &trimmed[start..i];
             let right = &trimmed[i + 5..];
             if ends_with_duration_unit(left) && starts_with_duration_fragment(right) {
@@ -155,7 +157,7 @@ pub fn split_clauses(query: &str) -> Vec<String> {
             } else {
                 Some(5)
             }
-        } else if rest.starts_with(" & ") {
+        } else if rest_bytes.starts_with(b" & ") {
             Some(3)
         } else {
             None
@@ -166,17 +168,16 @@ pub fn split_clauses(query: &str) -> Vec<String> {
             if !part.is_empty() {
                 clauses.push(part.to_string());
             }
-            i += len;
-            start = i;
-            continue;
+            let next_start = i + len;
+            start = next_start;
+            while let Some(&(pos, _)) = iter.peek() {
+                if pos < next_start {
+                    let _ = iter.next();
+                } else {
+                    break;
+                }
+            }
         }
-
-        let ch_len = if bytes[i] < 0x80 {
-            1
-        } else {
-            rest.chars().next().map(|c| c.len_utf8()).unwrap_or(1)
-        };
-        i += ch_len;
     }
 
     let tail = trimmed[start..].trim();
@@ -246,7 +247,11 @@ pub fn plan_decision_pipeline(
     semantic_signal: Option<&IntentSignal>,
 ) -> Option<DecisionPlan> {
     let trimmed = query.trim();
-    if trimmed.is_empty() || contains_negation_polarity(trimmed) {
+    if trimmed.is_empty()
+        || contains_negation_polarity(trimmed)
+        || crate::harness::layer4_intent::contains_conditional_or_soft_refusal(trimmed)
+        || super::helpers::is_dictation_or_note_prefix(trimmed)
+    {
         return None;
     }
 
@@ -386,61 +391,75 @@ pub fn try_execute_decision_pipeline(
     let plan = plan_decision_pipeline(home_dir, query, semantic_signal)?;
     let mut outputs: Vec<String> = Vec::with_capacity(plan.steps.len());
     let mut selected_monitors: Vec<String> = Vec::new();
+    let total_steps = plan.steps.len();
 
-    for step in &plan.steps {
-        match step {
+    for (idx, step) in plan.steps.iter().enumerate() {
+        let step_res: Result<String, String> = match step {
             DecisionStep::Brightness { clause } => {
-                let (msg, ports) =
-                    studio::execute_brightness_with_context(home_dir, clause, &selected_monitors)?;
-                for port in ports {
-                    if port != "all" && !selected_monitors.contains(&port) {
-                        selected_monitors.push(port);
+                match studio::execute_brightness_with_context(home_dir, clause, &selected_monitors)
+                {
+                    Some((msg, ports)) => {
+                        for port in ports {
+                            if port != "all" && !selected_monitors.contains(&port) {
+                                selected_monitors.push(port);
+                            }
+                        }
+                        Ok(msg)
                     }
+                    None => Err("Monitor-Helligkeit konnte nicht angepasst werden.".to_string()),
                 }
-                outputs.push(msg);
             }
-            DecisionStep::StudioMedia { clause } => {
-                let msg = studio::execute_studio_media(home_dir, clause).ok()?;
-                outputs.push(msg);
-            }
-            DecisionStep::Clock(intent) => {
-                let msg = clock_app::execute_clock_app_intent(home_dir, intent).ok()?;
-                outputs.push(msg);
-            }
-            DecisionStep::Scene(intent) => {
-                let msg = scenes::execute_scene_intent(home_dir, intent).ok()?;
-                outputs.push(msg);
-            }
+            DecisionStep::StudioMedia { clause } => studio::execute_studio_media(home_dir, clause),
+            DecisionStep::Clock(intent) => clock_app::execute_clock_app_intent(home_dir, intent),
+            DecisionStep::Scene(intent) => scenes::execute_scene_intent(home_dir, intent),
             DecisionStep::Connectivity(intent) => {
-                let msg = connectivity::execute_connectivity_intent(home_dir, intent).ok()?;
-                outputs.push(msg);
+                connectivity::execute_connectivity_intent(home_dir, intent)
             }
             DecisionStep::TimeTracker(intent) => {
-                let msg = time_tracker::execute_time_tracker_intent(home_dir, intent).ok()?;
-                outputs.push(msg);
+                time_tracker::execute_time_tracker_intent(home_dir, intent)
             }
-            DecisionStep::UnitCalc(intent) => {
-                let msg = unit_calc::execute_unit_calc_intent(intent).ok()?;
-                outputs.push(msg);
-            }
+            DecisionStep::UnitCalc(intent) => unit_calc::execute_unit_calc_intent(intent),
             DecisionStep::CalendarWeb(intent) => {
-                let msg =
-                    calendar_web::execute_calendar_web_intent(home_dir, intent, query).ok()?;
-                outputs.push(msg);
+                calendar_web::execute_calendar_web_intent(home_dir, intent, query)
             }
-            DecisionStep::MediaPlayback(verb) => {
-                let msg = apps::execute_media_control(verb).ok()?;
-                outputs.push(msg);
-            }
-            DecisionStep::DisplayPowerOff => {
-                let spec = vector_os::find_spec("niri.power_off_monitors")?;
-                let msg = vector_os::execute_vector_os_action(spec, focused).ok()?;
-                outputs.push(msg);
-            }
-            DecisionStep::VectorOs(id) => {
-                let spec = vector_os::find_spec(id)?;
-                let msg = vector_os::execute_vector_os_action(spec, focused).ok()?;
-                outputs.push(msg);
+            DecisionStep::MediaPlayback(verb) => apps::execute_media_control(verb),
+            DecisionStep::DisplayPowerOff => vector_os::find_spec("niri.power_off_monitors")
+                .ok_or_else(|| "Aktion niri.power_off_monitors nicht verfügbar.".to_string())
+                .and_then(|spec| vector_os::execute_vector_os_action(spec, focused)),
+            DecisionStep::VectorOs(id) => vector_os::find_spec(id)
+                .ok_or_else(|| format!("Aktion {} nicht verfügbar.", id))
+                .and_then(|spec| vector_os::execute_vector_os_action(spec, focused)),
+        };
+
+        match step_res {
+            Ok(msg) => outputs.push(msg),
+            Err(err) => {
+                if outputs.is_empty() {
+                    // Nothing executed yet — clean escalation to Stage 3 LLM is safe.
+                    return None;
+                }
+                // Partial execution already mutated desktop state: report honestly and STOP.
+                // Never discard `outputs` or re-send the whole prompt to the LLM!
+                outputs.push(format!(
+                    "⚠️ Teilausführung nach Schritt {}/{} gestoppt (Fehler: {}). Verbleibende Schritte wurden nicht ausgeführt.",
+                    idx + 1,
+                    total_steps,
+                    err
+                ));
+                return Some(finalize_response(
+                    t0,
+                    1,
+                    "Stufe 1: Decision-Pipeline (Teilausführung gestoppt)",
+                    show_telemetry,
+                    "agent_response",
+                    outputs.join("\n"),
+                    Vec::new(),
+                    Vec::new(),
+                    None,
+                    None,
+                    has_undo,
+                    focused_app_id,
+                ));
             }
         }
     }

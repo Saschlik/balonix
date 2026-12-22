@@ -3,7 +3,11 @@
 //! Restricts risky parsers and build tools (`ffmpeg`, `zathura`, `npm`, `pip`, `cargo`)
 //! to their working directory and `/nix/store` + safe runtime paths, while enforcing
 //! default-deny on A0 vaults (`~/.ssh`, `~/.gnupg`, `/run/agenix`, etc.) and `.git/hooks`.
+//!
+//! Note (INV-SB03): Landlock ABI 1–3 covers filesystem access only; network isolation
+//! requires Landlock ABI 4+ TCP rules or systemd `IPAddressDeny`.
 
+use super::{SafetyCage, SafetyZone};
 use std::ffi::CString;
 use std::fs;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -160,29 +164,76 @@ fn add_path_rule(
     Ok(())
 }
 
-fn add_rw_excluding_git_hooks(
+fn is_sensitive_or_forbidden(path: &Path) -> bool {
+    let s = path.to_string_lossy();
+    SafetyCage::classify_path_zone(&s) == SafetyZone::BlackForbidden
+        || SafetyCage::is_sensitive_user_path(&s)
+}
+
+fn dir_contains_vault_or_home(root: &Path) -> bool {
+    let home = std::env::var("HOME").ok().map(PathBuf::from);
+    if let Some(ref h) = home {
+        if let (Ok(cr), Ok(ch)) = (fs::canonicalize(root), fs::canonicalize(h)) {
+            if cr == ch || ch.starts_with(&cr) {
+                return true;
+            }
+        } else if root == h || h.starts_with(root) {
+            return true;
+        }
+    }
+    [
+        ".ssh",
+        ".gnupg",
+        ".pki",
+        ".password-store",
+        ".config",
+        ".local",
+        ".aws",
+        ".kube",
+        ".mozilla",
+        ".netrc",
+        ".git-credentials",
+    ]
+    .iter()
+    .any(|name| root.join(name).exists())
+}
+
+fn add_rw_excluding_sensitive(
     ruleset_fd: i32,
     root: &Path,
     dir_rw: u64,
     file_rw: u64,
     deny_git_hooks: bool,
+    depth: usize,
 ) -> Result<(), String> {
     if !root.exists() {
         return Ok(());
     }
+    if is_sensitive_or_forbidden(root) {
+        return Err(format!(
+            "Landlock-Freigabe für geschützten Tresor-/Systempfad verweigert: {}",
+            root.display()
+        ));
+    }
     let git_dir = root.join(".git");
-    if !deny_git_hooks || !git_dir.is_dir() {
+    let must_descend = depth < 4
+        && root.is_dir()
+        && ((deny_git_hooks && git_dir.is_dir()) || dir_contains_vault_or_home(root));
+    if !must_descend {
         return add_path_rule(ruleset_fd, root, dir_rw, file_rw);
     }
 
-    // Permit directory listing (`READ_DIR`) on `root` itself without granting `.git/hooks` file access.
+    // Permit listing (`READ_DIR`) without granting access to vaults or `.git/hooks|config`.
     add_path_rule(ruleset_fd, root, LANDLOCK_ACCESS_FS_READ_DIR, file_rw)?;
 
     if let Ok(entries) = fs::read_dir(root) {
         for entry in entries.flatten() {
             let name = entry.file_name();
             let path = entry.path();
-            if name == ".git" {
+            if is_sensitive_or_forbidden(&path) {
+                continue;
+            }
+            if deny_git_hooks && name == ".git" {
                 add_path_rule(ruleset_fd, &path, LANDLOCK_ACCESS_FS_READ_DIR, file_rw)?;
                 if let Ok(git_entries) = fs::read_dir(&path) {
                     for ge in git_entries.flatten() {
@@ -193,6 +244,21 @@ fn add_rw_excluding_git_hooks(
                         add_path_rule(ruleset_fd, &ge.path(), dir_rw, file_rw)?;
                     }
                 }
+            } else if path.is_dir()
+                && (name == ".config"
+                    || name == ".local"
+                    || name == "share"
+                    || name == "balonix"
+                    || dir_contains_vault_or_home(&path))
+            {
+                add_rw_excluding_sensitive(
+                    ruleset_fd,
+                    &path,
+                    dir_rw,
+                    file_rw,
+                    deny_git_hooks,
+                    depth + 1,
+                )?;
             } else {
                 add_path_rule(ruleset_fd, &path, dir_rw, file_rw)?;
             }
@@ -231,9 +297,8 @@ fn add_safe_etc_rules(ruleset_fd: i32, dir_ro: u64, file_ro: u64) -> Result<(), 
 }
 
 impl LandlockProfile {
-    /// Applies this Landlock LSM ruleset irreversibly to the current process/thread.
-    /// Default-denies `$HOME` vaults (`~/.ssh`, `~/.gnupg`, `/run/agenix`) and `.git/hooks`.
-    pub fn apply(&self) -> Result<i32, String> {
+    /// Builds the Landlock ruleset FD in the parent process (INV-SB02: safe before `fork()`).
+    pub fn build_ruleset_fd(&self) -> Result<(i32, OwnedFd), String> {
         let abi = probe_abi_version().ok_or_else(|| {
             "Landlock LSM wird vom laufenden Kernel nicht unterstützt.".to_string()
         })?;
@@ -280,25 +345,40 @@ impl LandlockProfile {
         add_safe_etc_rules(raw_ruleset_fd, dir_ro, file_ro)?;
 
         for extra in &self.extra_ro {
-            if extra.exists() {
+            if extra.exists() && !is_sensitive_or_forbidden(extra) {
                 add_path_rule(raw_ruleset_fd, extra, dir_ro, file_ro)?;
             }
         }
 
-        add_rw_excluding_git_hooks(
+        add_rw_excluding_sensitive(
             raw_ruleset_fd,
             &self.workdir,
             dir_rw,
             file_rw,
             self.deny_git_hooks,
+            0,
         )?;
 
         for rw in &self.extra_rw {
-            add_rw_excluding_git_hooks(raw_ruleset_fd, rw, dir_rw, file_rw, self.deny_git_hooks)?;
+            add_rw_excluding_sensitive(
+                raw_ruleset_fd,
+                rw,
+                dir_rw,
+                file_rw,
+                self.deny_git_hooks,
+                0,
+            )?;
         }
+        Ok((abi, ruleset_fd))
+    }
 
+    /// Applies this Landlock LSM ruleset irreversibly to the current process/thread.
+    /// Default-denies `$HOME` vaults (`~/.ssh`, `~/.gnupg`, `/run/agenix`) and `.git/hooks`.
+    pub fn apply(&self) -> Result<i32, String> {
+        let (abi, ruleset_fd) = self.build_ruleset_fd()?;
+        let raw_ruleset_fd = ruleset_fd.as_raw_fd();
         // SAFETY: beide Syscalls in einem Block gebündelt; `last_os_error` wird direkt nach
-        // dem fehlgeschlagenen Aufruf gelesen, bevor etwas anderes fehlschlagen kann (R-01).
+        // dem fehlgeschlagenen Aufruf gelesen (R-01).
         let (prctl_err, restrict_err) = unsafe {
             if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 {
                 (Some(std::io::Error::last_os_error()), None)
@@ -321,20 +401,32 @@ impl LandlockProfile {
     }
 }
 
-/// Attaches a `pre_exec` Landlock LSM sandbox hook to `cmd` so risky external parsers
-/// (`pdftotext`, `ffmpeg`, `magick`) run confined to their explicit workdir/RO paths without
-/// access to A0 vaults or `.git/hooks`. Gracefully no-ops if the running kernel lacks Landlock.
+/// Attaches an async-signal-safe `pre_exec` Landlock LSM sandbox hook to `cmd` (INV-SB02):
+/// builds the ruleset FD BEFORE `fork()`, so post-fork only `prctl` + `landlock_restrict_self`
+/// execute. Fails closed (`EPERM`) if ruleset creation fails on a Landlock-capable kernel.
 pub fn confine_command(cmd: &mut Command, profile: &LandlockProfile) {
     if probe_abi_version().is_none() {
         return;
     }
-    let cloned = profile.clone();
+    let prebuilt = match profile.build_ruleset_fd() {
+        Ok((_abi, fd)) => Some(fd),
+        Err(e) => {
+            eprintln!("[Landlock] Fail-closed: {}", e);
+            None
+        }
+    };
     unsafe {
         cmd.pre_exec(move || {
-            cloned
-                .apply()
-                .map(|_| ())
-                .map_err(|e| std::io::Error::new(std::io::ErrorKind::PermissionDenied, e))
+            let Some(ref ruleset_fd) = prebuilt else {
+                return Err(std::io::Error::from_raw_os_error(libc::EPERM));
+            };
+            if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if libc::syscall(SYS_LANDLOCK_RESTRICT_SELF, ruleset_fd.as_raw_fd(), 0usize) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
         });
     }
 }

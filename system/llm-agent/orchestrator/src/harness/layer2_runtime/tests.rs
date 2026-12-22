@@ -1,4 +1,10 @@
+use super::embedding::{
+    cache_lookup_in, cache_store_in, embedding_read_timeout, EMBED_BATCH_READ_TIMEOUT,
+    EMBED_CACHE_TTL, EMBED_REACHABILITY_TIMEOUT_MS, EMBED_SINGLE_READ_TIMEOUT,
+};
 use super::*;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 #[test]
 fn embedding_cache_reuses_same_port_and_isolates_ports() {
@@ -56,4 +62,13 @@ fn embedding_wake_backoff_suppresses_repeated_start_attempts() {
     assert!(ComputeRuntimeManager::embedding_wake_suppressed());
     ComputeRuntimeManager::note_embedding_wake(false);
     assert!(!ComputeRuntimeManager::embedding_wake_suppressed());
+}
+
+#[test]
+fn embedding_timeouts_stay_within_routing_latency_budget() {
+    const { assert!(EMBED_REACHABILITY_TIMEOUT_MS <= 150) };
+    assert_eq!(embedding_read_timeout(1), EMBED_SINGLE_READ_TIMEOUT);
+    assert!(embedding_read_timeout(1) <= Duration::from_secs(3));
+    assert_eq!(embedding_read_timeout(32), EMBED_BATCH_READ_TIMEOUT);
+    assert!(embedding_read_timeout(32) <= Duration::from_secs(5));
 }

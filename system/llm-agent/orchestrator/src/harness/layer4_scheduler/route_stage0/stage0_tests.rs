@@ -183,3 +183,38 @@ fn stage0_answers_time_date_and_uptime_without_hijacking_explanations() {
     )
     .is_some());
 }
+
+#[test]
+fn stage0_blocks_mutating_time_date_monitor_window_mixup_and_dictation() {
+    let t0 = Instant::now();
+    // Uhrzeit-Reflex must NOT hijack mutating commands or calendar entries.
+    for q in [
+        "stelle die uhrzeit auf 8:30",
+        "setze das datum auf 01.01.2027",
+        "trag das datum in den kalender ein",
+        "notiere: wie spät ist es?",
+        "notiere: monitor aus dem schrank holen",
+        "merke: helligkeit auf 10% stellen",
+    ] {
+        assert!(
+            try_stage0_reflexes(t0, "/tmp", q, true, false, None).is_none(),
+            "Stage 0 hijacked non-telemetry prompt: {q}"
+        );
+    }
+
+    // Monitor-Specs reflex must NOT hijack open-windows queries mentioning a monitor.
+    let res = try_stage0_reflexes(
+        t0,
+        "/tmp",
+        "welche fenster sind auf monitor 2 offen",
+        true,
+        false,
+        None,
+    );
+    if let Some(r) = res {
+        assert_ne!(
+            r.stage_name, "Stufe 0: Niri Display- & Monitor-Telemetrie",
+            "open windows query hijacked by monitor specs reflex"
+        );
+    }
+}

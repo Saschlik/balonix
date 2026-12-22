@@ -635,3 +635,51 @@ mod brightness_properties {
         );
     }
 }
+
+#[test]
+fn brightness_socket_eof_is_an_error_not_ok() {
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
+
+    // INV-S09: sofortiges EOF (0 Bytes) darf niemals als Erfolg gewertet werden.
+    let (mut client, server) = UnixStream::pair().unwrap();
+    drop(server);
+    assert!(!super::write_and_ack(&mut client, "SET all 50\n"));
+
+    let (mut client, mut server) = UnixStream::pair().unwrap();
+    let t = std::thread::spawn(move || {
+        let mut buf = [0u8; 32];
+        let _ = server.read(&mut buf);
+        let _ = server.write_all(b"OK\n");
+    });
+    assert!(super::write_and_ack(&mut client, "SET all 50\n"));
+    t.join().unwrap();
+
+    let (mut client, mut server) = UnixStream::pair().unwrap();
+    let t = std::thread::spawn(move || {
+        let mut buf = [0u8; 32];
+        let _ = server.read(&mut buf);
+        let _ = server.write_all(b"ERR\n");
+    });
+    assert!(!super::write_and_ack(&mut client, "SET all 50\n"));
+    t.join().unwrap();
+}
+
+#[test]
+fn brightness_handles_decimal_comma_zero_and_rejects_negative_or_overflow() {
+    assert_eq!(
+        parse_brightness_command("helligkeit auf 12,5%", &[]),
+        Some(BrightnessMode::Set(13))
+    );
+    assert_eq!(
+        parse_brightness_command("helligkeit auf 12.5 prozent", &[]),
+        Some(BrightnessMode::Set(13))
+    );
+    assert_eq!(
+        parse_brightness_command("helligkeit auf 0%", &[]),
+        Some(BrightnessMode::Set(0))
+    );
+    assert_eq!(parse_brightness_command("brightness set -10%", &[]), None);
+    assert_eq!(parse_brightness_command("monitor 2 auf 150%", &[]), None);
+    assert!(!super::has_studio_media_match("hintergrundbild dunkler"));
+}

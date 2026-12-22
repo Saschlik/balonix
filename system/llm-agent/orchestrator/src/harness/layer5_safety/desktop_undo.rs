@@ -11,25 +11,40 @@
 //!   (z. B. DND ohne CLI), wird **kein** Eintrag erzeugt.
 //! - Rein lokal: `$HOME/.local/share/balonix/state/desktop_undo.json`, 0600, max. 25 Einträge.
 
+use super::state_io;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::fs;
+use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::harness::resolve_system_bin;
 
 const MAX_ENTRIES: usize = 25;
+const CMD_TIMEOUT: Duration = Duration::from_secs(3);
+static DU_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DesktopUndoEntry {
     pub id: String,
     pub epoch: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epoch_ms: Option<u64>,
     pub kind: String,
     pub summary: String,
     pub before: Value,
+}
+
+impl DesktopUndoEntry {
+    pub fn epoch_millis(&self) -> u64 {
+        self.epoch_ms
+            .unwrap_or_else(|| self.epoch.saturating_mul(1000))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -37,19 +52,37 @@ pub struct DesktopUndoStack {
     path: PathBuf,
 }
 
-fn now_epoch() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
 fn run_cmd(cmd: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new(cmd).args(args).output().ok()?;
-    if !out.status.success() {
+    let mut child = Command::new(cmd)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let stdout = child.stdout.take()?;
+    let reader = thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout.take(1024 * 1024).read_to_end(&mut buf);
+        buf
+    });
+    let deadline = Instant::now() + CMD_TIMEOUT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = reader.join();
+                return None;
+            }
+        }
+    };
+    let buf = reader.join().ok()?;
+    if !status.success() {
         return None;
     }
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Some(String::from_utf8_lossy(&buf).trim().to_string())
 }
 
 impl DesktopUndoStack {
@@ -62,18 +95,34 @@ impl DesktopUndoStack {
         }
     }
 
-    pub fn load(&self) -> Vec<DesktopUndoEntry> {
-        fs::read_to_string(&self.path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+    fn lock_path(&self) -> PathBuf {
+        self.path.with_extension("lock")
     }
 
-    fn save(&self, entries: &[DesktopUndoEntry]) {
-        if let Ok(txt) = serde_json::to_string_pretty(entries) {
-            let _ = fs::write(&self.path, txt);
-            let _ = fs::set_permissions(&self.path, fs::Permissions::from_mode(0o600));
+    fn load_unlocked(&self) -> Vec<DesktopUndoEntry> {
+        if fs::symlink_metadata(&self.path).is_err() {
+            return Vec::new();
         }
+        let Ok(raw) = state_io::read_no_follow(&self.path) else {
+            return Vec::new();
+        };
+        match serde_json::from_str(&raw) {
+            Ok(v) => v,
+            Err(_) => {
+                state_io::preserve_corrupt_file(&self.path);
+                Vec::new()
+            }
+        }
+    }
+
+    pub fn load(&self) -> Vec<DesktopUndoEntry> {
+        self.load_unlocked()
+    }
+
+    fn save_unlocked(&self, entries: &[DesktopUndoEntry]) -> Result<(), String> {
+        let txt = serde_json::to_string_pretty(entries)
+            .map_err(|e| format!("Desktop-Undo serialisieren fehlgeschlagen: {}", e))?;
+        state_io::atomic_write_private(&self.path, txt.as_bytes())
     }
 
     pub fn len(&self) -> usize {
@@ -84,24 +133,26 @@ impl DesktopUndoStack {
         self.load().is_empty()
     }
 
-    /// Legt den Vorher-Zustand ab. Zeitstempel in Sekunden reichen für die
-    /// Reihenfolge gegen Datei-Undos (dort ebenfalls Sekunden).
+    /// Legt den Vorher-Zustand atomar und gesperrt ab (Sekunden-`epoch` + Millisekunden-`epoch_ms`).
     pub fn push(&self, kind: &str, summary: &str, before: Value) -> Result<(), String> {
-        let mut entries = self.load();
-        let epoch = now_epoch();
-        entries.push(DesktopUndoEntry {
-            id: format!("du_{}_{}", epoch, entries.len()),
-            epoch,
-            kind: kind.to_string(),
-            summary: summary.to_string(),
-            before,
-        });
-        if entries.len() > MAX_ENTRIES {
-            let drop = entries.len() - MAX_ENTRIES;
-            entries.drain(0..drop);
-        }
-        self.save(&entries);
-        Ok(())
+        state_io::with_file_lock(&self.lock_path(), || {
+            let mut entries = self.load_unlocked();
+            let ms = state_io::now_epoch_millis();
+            let seq = DU_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            entries.push(DesktopUndoEntry {
+                id: format!("du_{}_{}", ms, seq),
+                epoch: ms / 1000,
+                epoch_ms: Some(ms),
+                kind: kind.to_string(),
+                summary: summary.to_string(),
+                before,
+            });
+            if entries.len() > MAX_ENTRIES {
+                let drop = entries.len() - MAX_ENTRIES;
+                entries.drain(0..drop);
+            }
+            self.save_unlocked(&entries)
+        })?
     }
 
     pub fn peek(&self) -> Option<DesktopUndoEntry> {
@@ -109,10 +160,16 @@ impl DesktopUndoStack {
     }
 
     pub fn pop_last(&self) -> Option<DesktopUndoEntry> {
-        let mut entries = self.load();
-        let last = entries.pop()?;
-        self.save(&entries);
-        Some(last)
+        state_io::with_file_lock(&self.lock_path(), || {
+            let mut entries = self.load_unlocked();
+            let last = entries.pop()?;
+            if self.save_unlocked(&entries).is_err() {
+                return None;
+            }
+            Some(last)
+        })
+        .ok()
+        .flatten()
     }
 }
 
@@ -304,7 +361,16 @@ fn send_brightness(port: &str, pct: u64) -> Result<String, String> {
         .write_all(format!("SET {} {}\n", port, pct).as_bytes())
         .map_err(|e| e.to_string())?;
     let mut buf = [0u8; 64];
-    let _ = stream.read(&mut buf);
+    let n = stream
+        .read(&mut buf)
+        .map_err(|e| format!("Helligkeits-Antwort konnte nicht gelesen werden: {}", e))?;
+    if n == 0 {
+        return Err("Helligkeits-Daemon schloss die Verbindung ohne Antwort (EOF).".to_string());
+    }
+    let resp = String::from_utf8_lossy(&buf[..n]).trim().to_string();
+    if !resp.starts_with("OK") {
+        return Err(format!("Helligkeits-Daemon lehnte ab: {}", resp));
+    }
     Ok(format!("{} auf {} %", port, pct))
 }
 
@@ -513,6 +579,7 @@ where
                 let sub = DesktopUndoEntry {
                     id: entry.id.clone(),
                     epoch: entry.epoch,
+                    epoch_ms: entry.epoch_ms,
                     kind: kind.clone(),
                     summary: entry.summary.clone(),
                     before,
@@ -566,6 +633,7 @@ mod tests {
         DesktopUndoEntry {
             id: "t".into(),
             epoch: 1,
+            epoch_ms: Some(1000),
             kind: kind.into(),
             summary: "test".into(),
             before,
@@ -716,6 +784,7 @@ mod property_tests {
         DesktopUndoEntry {
             id: "prop".into(),
             epoch: 0,
+            epoch_ms: Some(0),
             kind: kind.into(),
             summary: "prop".into(),
             before,

@@ -10,110 +10,9 @@ use crate::harness::layer4_intent::{contains_negation_polarity, looks_like_quest
 use crate::harness::layer5_safety::ZeroCostUndoManager;
 use crate::harness::layer6_talents::TalentRegistry;
 
-fn explanation_cues() -> &'static Vec<String> {
-    static CUES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    CUES.get_or_init(|| {
-        #[derive(serde::Deserialize)]
-        struct Cues {
-            conceptual_explanation: Vec<String>,
-        }
-        serde_json::from_str::<Cues>(include_str!(
-            "../../../../../../configs/balo/stage0-cues.json"
-        ))
-        .expect("stage0-cues.json ist ungültig")
-        .conceptual_explanation
-    })
-}
-
-pub(super) fn is_conceptual_explanation_question(q_lower: &str) -> bool {
-    let trimmed = q_lower.trim();
-    explanation_cues()
-        .iter()
-        .any(|p| trimmed.starts_with(p) || trimmed.contains(&format!(" {}", p)))
-}
-
-/// Lokale Uhrzeit/Datum ohne Prozess-Start (libc::localtime_r, threadsicher).
-fn format_local_now() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let epoch = secs as libc::time_t;
-    // SAFETY: `tm` ist ein gültiger, exklusiv eigener Zeiger; `localtime_r` ist threadsicher.
-    let (tm, ok) = unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        let ok = libc::localtime_r(&epoch, &mut tm);
-        (tm, ok)
-    };
-    if ok.is_null() {
-        return format!("🕒 Aktuelle Unix-Zeit: {}.", secs);
-    }
-    const DAYS: [&str; 7] = [
-        "Sonntag",
-        "Montag",
-        "Dienstag",
-        "Mittwoch",
-        "Donnerstag",
-        "Freitag",
-        "Samstag",
-    ];
-    const MONTHS: [&str; 12] = [
-        "Januar",
-        "Februar",
-        "März",
-        "April",
-        "Mai",
-        "Juni",
-        "Juli",
-        "August",
-        "September",
-        "Oktober",
-        "November",
-        "Dezember",
-    ];
-    let wd = DAYS
-        .get(tm.tm_wday.rem_euclid(7) as usize)
-        .copied()
-        .unwrap_or("");
-    let mon = MONTHS
-        .get(tm.tm_mon.rem_euclid(12) as usize)
-        .copied()
-        .unwrap_or("");
-    format!(
-        "🕒 **{}**, {:02}. {} {} um {:02}:{:02} Uhr.",
-        wd,
-        tm.tm_mday,
-        mon,
-        tm.tm_year + 1900,
-        tm.tm_hour,
-        tm.tm_min
-    )
-}
-
-/// System-Uptime aus /proc/uptime (0 ms, kein Prozess).
-fn format_uptime() -> String {
-    let raw = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
-    let secs = raw
-        .split_whitespace()
-        .next()
-        .and_then(|s| s.parse::<f64>().ok())
-        .unwrap_or(0.0) as u64;
-    let d = secs / 86_400;
-    let h = (secs % 86_400) / 3600;
-    let m = (secs % 3600) / 60;
-    if d > 0 {
-        format!(
-            "🖥️ Der Rechner läuft seit {} Tag(en), {} Stunde(n), {} Minute(n).",
-            d, h, m
-        )
-    } else {
-        format!(
-            "🖥️ Der Rechner läuft seit {} Stunde(n), {} Minute(n).",
-            h, m
-        )
-    }
-}
+mod local_info;
+pub(super) use local_info::is_conceptual_explanation_question;
+use local_info::{format_local_now, format_uptime};
 
 /// Executes Stage 0 instant deterministic reflexes (< 0.2 ms) when applicable.
 pub(super) fn try_stage0_reflexes(
@@ -125,6 +24,11 @@ pub(super) fn try_stage0_reflexes(
     focused_app_id: Option<&str>,
 ) -> Option<HarnessRouteResponse> {
     let app_id = || focused_app_id.map(str::to_string);
+
+    // Explicit note/memo dictation or quoted text must never fire Stage-0 reflexes.
+    if super::helpers::is_dictation_or_note_prefix(q_lower) {
+        return None;
+    }
 
     // Erklär-Fragen nie kapern (Anti-Cheat: keine Wortliste als Ausnahme, sondern
     // die Fragehaltung selbst). Starke Zeit-/Datumssignale bleiben erlaubt.
@@ -165,8 +69,53 @@ pub(super) fn try_stage0_reflexes(
             })
         })
         .unwrap_or(false);
+    let has_time_date_mutating_cue = q_lower.chars().any(|c| c.is_ascii_digit())
+        || q_lower.contains("in den kalender")
+        || q_lower.contains("in kalender")
+        || q_lower.contains("into calendar")
+        || q_lower.split(|c: char| !c.is_alphanumeric()).any(|w| {
+            matches!(
+                w,
+                "stell"
+                    | "stelle"
+                    | "setz"
+                    | "setze"
+                    | "änder"
+                    | "aender"
+                    | "ändere"
+                    | "aendere"
+                    | "trag"
+                    | "trage"
+                    | "eintragen"
+                    | "speicher"
+                    | "speichere"
+                    | "erstell"
+                    | "erstelle"
+                    | "füg"
+                    | "füge"
+                    | "fueg"
+                    | "fuege"
+                    | "schreib"
+                    | "schreibe"
+                    | "notier"
+                    | "notiere"
+                    | "lösch"
+                    | "loesch"
+                    | "plan"
+                    | "plane"
+                    | "set"
+                    | "change"
+                    | "add"
+                    | "create"
+                    | "write"
+                    | "save"
+                    | "delete"
+                    | "schedule"
+            )
+        });
     let is_time_date_query = !explanation_cue
         && !foreign_time_zone
+        && !has_time_date_mutating_cue
         && !contains_negation_polarity(q_lower)
         && ![
             "zeitzone", "timezone", "tokio", "new york", "london", "zürich",
@@ -281,9 +230,28 @@ pub(super) fn try_stage0_reflexes(
             || q_lower.contains("theme")
             || q_lower.contains("hintergrund")
             || q_lower.contains("wallpaper");
+        let is_window_or_app_query = q_lower.split(|c: char| !c.is_alphanumeric()).any(|w| {
+            matches!(
+                w,
+                "fenster"
+                    | "window"
+                    | "windows"
+                    | "workspace"
+                    | "arbeitsfläche"
+                    | "tab"
+                    | "tabs"
+                    | "app"
+                    | "apps"
+                    | "programm"
+                    | "programme"
+                    | "offen"
+                    | "open"
+            )
+        });
         has_display_kw
             && (has_spec_kw || q_lower == "monitore" || q_lower == "bildschirme")
             && !is_brightness_or_theme
+            && !is_window_or_app_query
     };
 
     if is_monitor_hardware_query {
@@ -552,7 +520,7 @@ pub(super) fn try_stage0_reflexes(
 
     // Open Wayland Windows List Reflex (Read-Only)
     let is_open_windows_query = !contains_negation_polarity(q_lower)
-        && [
+        && ([
             "welche fenster sind offen",
             "offene fenster",
             "alle offenen fenster",
@@ -560,7 +528,9 @@ pub(super) fn try_stage0_reflexes(
             "list windows",
         ]
         .iter()
-        .any(|k| q_lower.contains(k));
+        .any(|k| q_lower.contains(k))
+            || ((q_lower.contains("welche fenster") || q_lower.contains("which windows"))
+                && (q_lower.contains("offen") || q_lower.contains("open"))));
 
     if is_open_windows_query {
         if let Some(spec) =
@@ -719,15 +689,15 @@ pub(super) fn try_stage0_reflexes(
     if undo_intent {
         let undo_mgr = ZeroCostUndoManager::new(home_dir);
         let desktop = crate::harness::layer5_safety::desktop_undo::DesktopUndoStack::new(home_dir);
-        let file_epoch = undo_mgr
+        let file_epoch_ms = undo_mgr
             .load_history()
             .last()
-            .map(|t| t.timestamp_epoch)
+            .map(|t| t.epoch_millis())
             .unwrap_or(0);
-        let desktop_epoch = desktop.peek().map(|e| e.epoch).unwrap_or(0);
+        let desktop_epoch_ms = desktop.peek().map(|e| e.epoch_millis()).unwrap_or(0);
 
-        // Zeitlich geordnet: das jeweils neuere Undo gewinnt.
-        if desktop_epoch > file_epoch {
+        // Zeitlich geordnet (Millisekunden): das jeweils neuere Undo gewinnt (bei Gleichstand Desktop).
+        if desktop_epoch_ms > 0 && desktop_epoch_ms >= file_epoch_ms {
             return Some(
                 match crate::harness::layer5_safety::desktop_undo::undo_last(home_dir) {
                     Ok(msg) => finalize_response(

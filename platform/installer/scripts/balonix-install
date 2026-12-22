@@ -384,11 +384,9 @@ EOF
   nixConfig = {
     extra-substituters = [
       "https://niri.cachix.org"
-      "https://cache.forall.systems"
     ];
     extra-trusted-public-keys = [
       "niri.cachix.org-1:Wv0OmO7PsuocRKzfDoJ3mulSl7Z6oezYhGhR+3W2964="
-      "cache.forall.systems:5PmD7QO4MSF8YgyRZtkSGXRDo96H3bybIf2SsQh8ScI="
     ];
   };
 

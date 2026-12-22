@@ -14,11 +14,11 @@
   ],
   "patterns": [
     {
-      "before": "leiser",
+      "before": "ton leiser",
       "lang": "de"
     },
     {
-      "before": "ton leiser",
+      "before": "lautstärke leiser",
       "lang": "de"
     },
     {
@@ -26,11 +26,11 @@
       "lang": "en"
     },
     {
-      "before": "quieter",
+      "before": "turn volume down",
       "lang": "en"
     },
     {
-      "before": "тише",
+      "before": "звук тише",
       "lang": "ru"
     },
     {

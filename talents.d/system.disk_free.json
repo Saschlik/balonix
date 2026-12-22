@@ -19,7 +19,11 @@
       "lang": "de"
     },
     {
-      "before": "speicherplatz",
+      "before": "freier speicherplatz",
+      "lang": "de"
+    },
+    {
+      "before": "speicherplatz frei",
       "lang": "de"
     },
     {

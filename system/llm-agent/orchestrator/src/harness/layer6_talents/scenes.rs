@@ -198,13 +198,42 @@ pub fn builtin_scenes() -> Vec<(SceneSpec, &'static [&'static str])> {
     ]
 }
 
-pub(crate) fn load_custom_scenes(home_dir: &str) -> Vec<SceneSpec> {
+fn preserve_corrupt_scenes_file(path: &Path) -> Result<PathBuf, String> {
+    let ts_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let fname = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("scenes.json");
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let mut backup = parent.join(format!("{fname}.corrupt-{ts_ms}"));
+    let mut idx = 1u32;
+    while fs::symlink_metadata(&backup).is_ok() {
+        backup = parent.join(format!("{fname}.corrupt-{ts_ms}-{idx}"));
+        idx += 1;
+    }
+    fs::rename(path, &backup).map_err(|e| {
+        format!(
+            "Defekte Szenen-Datei `{}` konnte nicht gesichert werden: {e}",
+            path.display()
+        )
+    })?;
+    Ok(backup)
+}
+
+/// Lädt eigene Szenen und sichert eine defekte JSON-Datei als `.corrupt-<ts>`,
+/// statt sie still als leer zu behandeln und beim nächsten Speichern zu überschreiben.
+pub(crate) fn load_custom_scenes_checked(home_dir: &str) -> Result<Vec<SceneSpec>, String> {
     let path = scenes_config_path(home_dir);
-    let Ok(raw) = fs::read_to_string(path) else {
-        return Vec::new();
+    let raw = match fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("Szenen-Datei nicht lesbar: {e}")),
     };
     if let Ok(cfg) = serde_json::from_str::<ScenesConfigFile>(&raw) {
-        return cfg
+        return Ok(cfg
             .scenes
             .into_iter()
             .filter(|s| {
@@ -219,10 +248,10 @@ pub(crate) fn load_custom_scenes(home_dir: &str) -> Vec<SceneSpec> {
                 actions: s.actions,
                 builtin: false,
             })
-            .collect();
+            .collect());
     }
-    if let Ok(list) = serde_json::from_str::<Vec<CustomSceneRecord>>(&raw) {
-        return list
+    match serde_json::from_str::<Vec<CustomSceneRecord>>(&raw) {
+        Ok(list) => Ok(list
             .into_iter()
             .filter(|s| {
                 !s.actions
@@ -236,17 +265,32 @@ pub(crate) fn load_custom_scenes(home_dir: &str) -> Vec<SceneSpec> {
                 actions: s.actions,
                 builtin: false,
             })
-            .collect();
+            .collect()),
+        Err(parse_err) => {
+            let backup = preserve_corrupt_scenes_file(&path)?;
+            Err(format!(
+                "Defekte Szenen-Datei wurde unter `{}` gesichert (nicht überschrieben): {parse_err}",
+                backup.display()
+            ))
+        }
     }
-    Vec::new()
+}
+
+pub(crate) fn load_custom_scenes(home_dir: &str) -> Vec<SceneSpec> {
+    load_custom_scenes_checked(home_dir).unwrap_or_default()
 }
 
 fn save_custom_scenes(home_dir: &str, custom: &[SceneSpec]) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SCENE_TMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
     let path = scenes_config_path(home_dir);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("Konfigurationsordner konnte nicht angelegt werden: {}", e))?;
-    }
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)
+        .map_err(|e| format!("Konfigurationsordner konnte nicht angelegt werden: {}", e))?;
     let payload = ScenesConfigFile {
         version: 1,
         scenes: custom
@@ -261,11 +305,29 @@ fn save_custom_scenes(home_dir: &str, custom: &[SceneSpec]) -> Result<(), String
     };
     let json = serde_json::to_string_pretty(&payload)
         .map_err(|e| format!("Serialisierungsfehler: {}", e))?;
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, format!("{}\n", json))
-        .map_err(|e| format!("Szenen-Datei konnte nicht geschrieben werden: {}", e))?;
-    fs::rename(&tmp, &path)
-        .map_err(|e| format!("Szenen-Datei konnte nicht atomar aktiviert werden: {}", e))?;
+    let seq = SCENE_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = parent.join(format!(".scenes.{}.{}.tmp", std::process::id(), seq));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)
+        .map_err(|e| format!("Temporäre Szenen-Datei konnte nicht angelegt werden: {e}"))?;
+    if let Err(e) = file
+        .write_all(format!("{json}\n").as_bytes())
+        .and_then(|_| file.sync_all())
+    {
+        drop(file);
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Szenen-Datei konnte nicht geschrieben werden: {e}"));
+    }
+    drop(file);
+    if let Err(e) = fs::rename(&tmp, &path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!(
+            "Szenen-Datei konnte nicht atomar aktiviert werden: {e}"
+        ));
+    }
     Ok(())
 }
 
@@ -360,18 +422,18 @@ impl SceneIntent {
     }
 }
 
-pub(crate) fn find_scene(home_dir: &str, query: &str) -> Option<SceneSpec> {
+pub(crate) fn find_scene_checked(home_dir: &str, query: &str) -> Result<Option<SceneSpec>, String> {
     let q_low = query.trim().to_lowercase();
     if q_low.is_empty() {
-        return None;
+        return Ok(None);
     }
 
-    let custom = load_custom_scenes(home_dir);
+    let custom = load_custom_scenes_checked(home_dir)?;
     if let Some(found) = custom
         .into_iter()
         .find(|s| s.id.eq_ignore_ascii_case(&q_low) || s.label_de.eq_ignore_ascii_case(&q_low))
     {
-        return Some(found);
+        return Ok(Some(found));
     }
 
     for (spec, aliases) in builtin_scenes() {
@@ -379,10 +441,15 @@ pub(crate) fn find_scene(home_dir: &str, query: &str) -> Option<SceneSpec> {
             || spec.label_de.eq_ignore_ascii_case(&q_low)
             || aliases.iter().any(|alias| *alias == q_low)
         {
-            return Some(spec);
+            return Ok(Some(spec));
         }
     }
-    None
+    Ok(None)
+}
+
+#[allow(dead_code)]
+pub(crate) fn find_scene(home_dir: &str, query: &str) -> Option<SceneSpec> {
+    find_scene_checked(home_dir, query).ok().flatten()
 }
 
 /// Testbare Ausführung von [`SceneIntent`] mit injiziertem Schritt-Executor.
@@ -397,7 +464,7 @@ where
     match intent {
         SceneIntent::List => {
             let builtins: Vec<SceneSpec> = builtin_scenes().into_iter().map(|(s, _)| s).collect();
-            let custom = load_custom_scenes(home_dir);
+            let custom = load_custom_scenes_checked(home_dir)?;
             let mut lines = Vec::new();
             lines.push("🎬 **Standard-Szenen:**".to_string());
             for s in builtins {
@@ -429,7 +496,7 @@ where
             Ok(lines.join("\n"))
         }
         SceneIntent::Run { name } => {
-            let Some(scene) = find_scene(home_dir, name) else {
+            let Some(scene) = find_scene_checked(home_dir, name)? else {
                 return Err(format!(
                     "Keine Szene mit dem Namen »{}« gefunden. Verfügbare Standard-Szenen: `design`, `focus`, `chill`, `meeting`, `normal`.",
                     name
@@ -472,7 +539,7 @@ where
                     name
                 ));
             }
-            let mut custom = load_custom_scenes(home_dir);
+            let mut custom = load_custom_scenes_checked(home_dir)?;
             let steps_desc: Vec<String> = actions.iter().map(|a| a.describe_de()).collect();
             let record = SceneSpec {
                 id: name.clone(),
@@ -503,7 +570,7 @@ where
                     clean_id
                 ));
             }
-            let mut custom = load_custom_scenes(home_dir);
+            let mut custom = load_custom_scenes_checked(home_dir)?;
             let before = custom.len();
             custom.retain(|s| s.id != clean_id);
             if custom.len() == before {
@@ -674,6 +741,46 @@ mod tests {
             |_| Ok(String::new()),
         )
         .is_err());
+
+        match prev_xdg {
+            Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
+            None => std::env::remove_var("XDG_CONFIG_HOME"),
+        }
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn corrupt_scenes_file_is_preserved_instead_of_wiped() {
+        let _guard = test_env_lock().lock().unwrap();
+        let tmp =
+            std::env::temp_dir().join(format!("balonix-scenes-corrupt-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let cfg_dir = tmp.join("balonix");
+        fs::create_dir_all(&cfg_dir).unwrap();
+        let scenes_file = cfg_dir.join("scenes.json");
+        fs::write(&scenes_file, "{ kaputtes json").unwrap();
+
+        let prev_xdg = std::env::var_os("XDG_CONFIG_HOME");
+        std::env::set_var("XDG_CONFIG_HOME", &tmp);
+
+        let home = tmp.to_string_lossy().to_string();
+        let save_intent = SceneIntent::parse_tool("scene save neu | dnd on")
+            .unwrap()
+            .unwrap();
+        let err =
+            execute_scene_intent_with(&home, &save_intent, |_| Ok(String::new())).unwrap_err();
+        assert!(err.contains("corrupt-"), "{err}");
+        assert!(!scenes_file.exists());
+        let backups: Vec<_> = fs::read_dir(&cfg_dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains(".corrupt-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(
+            fs::read_to_string(backups[0].path()).unwrap(),
+            "{ kaputtes json"
+        );
 
         match prev_xdg {
             Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),

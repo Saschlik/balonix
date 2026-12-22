@@ -1,3 +1,4 @@
+use super::exec::{pick_next_pw_endpoint, PwEndpoint};
 use super::*;
 use std::collections::HashSet;
 
@@ -120,4 +121,23 @@ fn parses_niri_focused_window_state_for_idempotent_actions() {
         parse_niri_focused_window(r#"{"id":8,"is_floating":false,"fullscreen_mode":"maximized"}"#)
             .expect("maximized");
     assert!(!maximized.is_fullscreen());
+}
+
+#[test]
+fn cycle_pw_endpoint_picks_first_device_when_current_is_unknown() {
+    let eps = vec![
+        PwEndpoint {
+            id: 10,
+            description: "First".into(),
+        },
+        PwEndpoint {
+            id: 20,
+            description: "Second".into(),
+        },
+    ];
+    assert_eq!(pick_next_pw_endpoint(&eps, None).unwrap().id, 10);
+    assert_eq!(pick_next_pw_endpoint(&eps, Some(999)).unwrap().id, 10);
+    assert_eq!(pick_next_pw_endpoint(&eps, Some(10)).unwrap().id, 20);
+    assert_eq!(pick_next_pw_endpoint(&eps, Some(20)).unwrap().id, 10);
+    assert!(pick_next_pw_endpoint(&[], None).is_none());
 }

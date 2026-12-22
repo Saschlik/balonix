@@ -50,7 +50,8 @@ fn map_structured_window_op(op: &str) -> Option<Vec<&'static str>> {
         "maximize" | "maximize-column" => Some(vec!["msg", "action", "maximize-column"]),
         "center" | "center-column" => Some(vec!["msg", "action", "center-column"]),
         "wider" => Some(vec!["msg", "action", "set-column-width", "+15%"]),
-        "narrower" | "half" => Some(vec!["msg", "action", "set-column-width", "50%"]),
+        "narrower" => Some(vec!["msg", "action", "set-column-width", "-15%"]),
+        "half" => Some(vec!["msg", "action", "set-column-width", "50%"]),
         "workspace_1" | "workspace-1" => {
             Some(vec!["msg", "action", "move-column-to-workspace", "1"])
         }
@@ -69,13 +70,20 @@ pub(crate) fn parse_spatial_window_command(
     query: &str,
 ) -> Option<(Vec<&'static str>, Option<String>)> {
     let trimmed = query.trim();
-    let unwrapped = if trimmed.to_lowercase().starts_with("[action:") && trimmed.ends_with(']') {
-        trimmed[8..trimmed.len() - 1].trim()
+    let unwrapped = if trimmed
+        .get(..8)
+        .is_some_and(|p| p.eq_ignore_ascii_case("[action:"))
+        && trimmed.ends_with(']')
+    {
+        trimmed.get(8..trimmed.len() - 1).unwrap_or("").trim()
     } else {
         trimmed
     };
-    let after_prefix = if unwrapped.len() >= 6 && unwrapped[..6].eq_ignore_ascii_case("window") {
-        let rest = &unwrapped[6..];
+    let after_prefix = if unwrapped
+        .get(..6)
+        .is_some_and(|p| p.eq_ignore_ascii_case("window"))
+    {
+        let rest = unwrapped.get(6..).unwrap_or("");
         if rest.is_empty() || rest.starts_with(char::is_whitespace) {
             rest.trim()
         } else {
@@ -256,22 +264,18 @@ pub fn execute_arrange_windows(left_query: &str, right_query: &str) -> Result<St
         return Err("Keine offenen Fenster im Niri-Compositor gefunden.".to_string());
     }
 
-    // 2. Fetch live focused output from Niri IPC
+    // 2. Fetch live focused output from Niri IPC (kein hartcodierter Port-Fallback)
     let out_focused_output = Command::new("niri")
         .args(["msg", "-j", "focused-output"])
         .output()
-        .ok();
-
-    let mut active_output = "HDMI-A-1".to_string();
-    if let Some(fo) = out_focused_output {
-        if fo.status.success() {
-            if let Ok(val) = serde_json::from_slice::<serde_json::Value>(&fo.stdout) {
-                if let Some(name) = val.get("name").and_then(|v| v.as_str()) {
-                    active_output = name.to_string();
-                }
-            }
-        }
+        .map_err(|e| format!("Fehler beim Abrufen des aktiven Monitors: {e}"))?;
+    if !out_focused_output.status.success() {
+        return Err("Aktiver Monitor konnte nicht über Niri IPC ermittelt werden.".to_string());
     }
+    let active_output = serde_json::from_slice::<serde_json::Value>(&out_focused_output.stdout)
+        .ok()
+        .and_then(|val| val.get("name").and_then(|v| v.as_str()).map(str::to_string))
+        .ok_or_else(|| "Aktiver Monitorname fehlt in Niri-IPC-Antwort.".to_string())?;
 
     // Helper to match an app query against open windows (app_id or title)
     let find_window = |query: &str| -> Option<(u64, String, String)> {
@@ -279,7 +283,9 @@ pub fn execute_arrange_windows(left_query: &str, right_query: &str) -> Result<St
         let mut best_match: Option<(u64, String, String)> = None;
 
         for w in &windows {
-            let id = w.get("id").and_then(|v| v.as_u64())?;
+            let Some(id) = w.get("id").and_then(|v| v.as_u64()) else {
+                continue;
+            };
             let app_id = w
                 .get("app_id")
                 .and_then(|v| v.as_str())
@@ -359,73 +365,53 @@ pub fn execute_arrange_windows(left_query: &str, right_query: &str) -> Result<St
         return Err("Linkes und rechtes Fenster müssen unterschiedlich sein.".to_string());
     }
 
-    // 3. Move both windows to the target active output
-    let _ = Command::new("niri")
-        .args([
-            "msg",
-            "action",
-            "move-window-to-monitor",
-            "--id",
-            &left_id.to_string(),
-            &active_output,
-        ])
-        .status();
+    let run_niri = |args: &[&str]| -> Result<(), String> {
+        let status = Command::new("niri")
+            .args(args)
+            .status()
+            .map_err(|e| format!("Niri IPC `{}` fehlgeschlagen: {e}", args.join(" ")))?;
+        if !status.success() {
+            return Err(format!(
+                "Niri IPC `{}` meldete Fehler ({status}).",
+                args.join(" ")
+            ));
+        }
+        Ok(())
+    };
 
-    let _ = Command::new("niri")
-        .args([
-            "msg",
-            "action",
-            "move-window-to-monitor",
-            "--id",
-            &right_id.to_string(),
-            &active_output,
-        ])
-        .status();
+    let left_id_str = left_id.to_string();
+    let right_id_str = right_id.to_string();
+
+    // 3. Move both windows to the target active output
+    run_niri(&[
+        "msg",
+        "action",
+        "move-window-to-monitor",
+        "--id",
+        &left_id_str,
+        &active_output,
+    ])?;
+    run_niri(&[
+        "msg",
+        "action",
+        "move-window-to-monitor",
+        "--id",
+        &right_id_str,
+        &active_output,
+    ])?;
 
     // 4. Position Left Window at Column 1 and width 50%
-    let _ = Command::new("niri")
-        .args([
-            "msg",
-            "action",
-            "focus-window",
-            "--id",
-            &left_id.to_string(),
-        ])
-        .status();
-    let _ = Command::new("niri")
-        .args(["msg", "action", "move-column-to-index", "1"])
-        .status();
-    let _ = Command::new("niri")
-        .args(["msg", "action", "set-column-width", "50%"])
-        .status();
+    run_niri(&["msg", "action", "focus-window", "--id", &left_id_str])?;
+    run_niri(&["msg", "action", "move-column-to-index", "1"])?;
+    run_niri(&["msg", "action", "set-column-width", "50%"])?;
 
     // 5. Position Right Window at Column 2 and width 50%
-    let _ = Command::new("niri")
-        .args([
-            "msg",
-            "action",
-            "focus-window",
-            "--id",
-            &right_id.to_string(),
-        ])
-        .status();
-    let _ = Command::new("niri")
-        .args(["msg", "action", "move-column-to-index", "2"])
-        .status();
-    let _ = Command::new("niri")
-        .args(["msg", "action", "set-column-width", "50%"])
-        .status();
+    run_niri(&["msg", "action", "focus-window", "--id", &right_id_str])?;
+    run_niri(&["msg", "action", "move-column-to-index", "2"])?;
+    run_niri(&["msg", "action", "set-column-width", "50%"])?;
 
     // 6. Return focus to left window
-    let _ = Command::new("niri")
-        .args([
-            "msg",
-            "action",
-            "focus-window",
-            "--id",
-            &left_id.to_string(),
-        ])
-        .status();
+    run_niri(&["msg", "action", "focus-window", "--id", &left_id_str])?;
 
     Ok(format!(
         "✓ Fenster nebeneinander arrangiert (50/50 auf {}):\n• Links (Spalte 1): **{}**\n• Rechts (Spalte 2): **{}**",
@@ -584,24 +570,37 @@ pub fn execute_spatial_workspace(home_dir: &str, query: &str) -> Result<String, 
     }
 
     let mut spawned_labels = Vec::new();
+    let mut width_failures = Vec::new();
     for (idx, art) in artifacts.iter().enumerate() {
         let width = proportions.get(idx).unwrap_or(&"50%");
         spawn_single_artifact(art);
         std::thread::sleep(std::time::Duration::from_millis(60));
-        let _ = Command::new("niri")
+        let ok = Command::new("niri")
             .args(["msg", "action", "set-column-width", width])
-            .status();
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !ok {
+            width_failures.push(format!("Spalte {} ({width})", idx + 1));
+        }
         spawned_labels.push(format!("Spalte {}: »{}« ({})", idx + 1, art, width));
     }
 
     let art_refs: Vec<&str> = artifacts.iter().map(|s| s.as_str()).collect();
     let _ = ProjectGraphEngine::record_co_occurrence(home_dir, &art_refs);
 
-    Ok(format!(
+    let mut summary = format!(
         "✓ Räumliches Niri-Studio-Layout arrangiert ({} Spalten):\n• {}",
         artifacts.len(),
         spawned_labels.join("\n• ")
-    ))
+    );
+    if !width_failures.is_empty() {
+        summary.push_str(&format!(
+            "\n⚠ Spaltenbreite konnte nicht gesetzt werden für: {}",
+            width_failures.join(", ")
+        ));
+    }
+    Ok(summary)
 }
 
 pub(crate) fn spawn_single_artifact(art: &str) {
@@ -685,5 +684,22 @@ mod tests {
             parse_spatial_window_command("nach rechts").expect("should parse focus right");
         assert_eq!(args_focus, vec!["msg", "action", "focus-column-right"]);
         assert_eq!(target_focus, None);
+    }
+
+    #[test]
+    fn structured_narrower_narrows_and_multibyte_inputs_never_panic() {
+        let (args, _) =
+            parse_spatial_window_command("window narrower").expect("should parse narrower");
+        assert_eq!(args, vec!["msg", "action", "set-column-width", "-15%"]);
+
+        let (half_args, _) =
+            parse_spatial_window_command("window half").expect("should parse half");
+        assert_eq!(half_args, vec!["msg", "action", "set-column-width", "50%"]);
+
+        // Mehrbuchstabige UTF-8-Zeichen in den ersten 8 Bytes dürfen keine Slice-Panik auslösen.
+        for s in ["äöüßäöüß]", "[äöüßäöüß]", "äöüßwindow", "ßßßßßßßß]"]
+        {
+            let _ = parse_spatial_window_command(s);
+        }
     }
 }

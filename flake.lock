@@ -243,11 +243,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797893986,
-        "narHash": "sha256-mGQDZZg+luUWoiW4Quh7E3kz9/RNVU3/XHGfsEbaf1U=",
+        "lastModified": 1797955868,
+        "narHash": "sha256-EsZn1+OrrCyeVYeZ60geTFZecCuz4Wuye1mSGqNN8rk=",
         "owner": "Saschlik",
         "repo": "nix-shelf",
-        "rev": "f4caf5283eaf416698ac38a3421844b11a4ee9f7",
+        "rev": "c1ec78f631eae0723d89ba77968c5818e458e8fe",
         "type": "github"
       },
       "original": {

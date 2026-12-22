@@ -28,13 +28,16 @@ pub(super) struct Stage3Context<'a> {
     pub has_undo: bool,
     pub focused: Option<&'a FocusedWindowContext>,
     pub focused_app_id: Option<String>,
+    pub open_windows: &'a [serde_json::Value],
     pub blocked_app_ids: &'a [String],
     pub semantic_signal: Option<&'a IntentSignal>,
-    pub search_hits: Vec<serde_json::Value>,
+    pub search_hits_opt: Option<Vec<serde_json::Value>>,
 }
 
-fn format_open_windows_context(blocked_app_ids: &[String]) -> String {
-    let windows = crate::harness::layer6_talents::apps::list_niri_windows();
+fn format_open_windows_context(
+    windows: &[serde_json::Value],
+    blocked_app_ids: &[String],
+) -> String {
     if windows.is_empty() {
         return String::new();
     }
@@ -107,9 +110,10 @@ pub(super) fn execute_stage3_llm(ctx: Stage3Context<'_>) -> HarnessRouteResponse
         has_undo,
         focused,
         focused_app_id,
+        open_windows,
         blocked_app_ids,
         semantic_signal,
-        search_hits,
+        search_hits_opt,
     } = ctx;
 
     crate::harness::stage::report(home_dir, 3, "PREPARING LANGUAGE MODEL…");
@@ -181,7 +185,7 @@ pub(super) fn execute_stage3_llm(ctx: Stage3Context<'_>) -> HarnessRouteResponse
             );
         }
     }
-    let open_windows_ctx = format_open_windows_context(blocked_app_ids);
+    let open_windows_ctx = format_open_windows_context(open_windows, blocked_app_ids);
     let focus_ctx_str = focused
         .map(|f| {
             format!(
@@ -250,13 +254,13 @@ pub(super) fn execute_stage3_llm(ctx: Stage3Context<'_>) -> HarnessRouteResponse
         vitals.disk_space
     );
 
-    let is_readonly_only = is_lexical_question
+    let is_readonly_only = is_question_or_chat
+        || is_lexical_question
         || has_negation
         || effective_cognitive_mode == CognitiveMode::ReadOnlyCognitive;
     let catalog = render_deep_scoped_catalog(query, semantic_signal);
     let sys_prompt =
         build_react_system_prompt(&catalog, &focus_ctx_str, &vitals_ctx_str, is_readonly_only);
-    let _ = is_question_or_chat;
 
     let llm_client = LiveStructuredLlm {
         runtime: &runtime,
@@ -309,6 +313,11 @@ pub(super) fn execute_stage3_llm(ctx: Stage3Context<'_>) -> HarnessRouteResponse
             resp
         }
         Err(err) => {
+            let search_hits = search_hits_opt.unwrap_or_else(|| {
+                crate::harness::layer6_talents::TalentRegistry::execute_perceptual_search(
+                    home_dir, query, 12,
+                )
+            });
             let reply = format_worker_error_reply(&err, search_hits.len());
             finalize_response(
                 t0,

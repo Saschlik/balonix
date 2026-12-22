@@ -74,6 +74,48 @@ where
     targets
 }
 
+/// Extrahiert `(state, starttime)` (Felder 3 und 22) aus `/proc/<pid>/stat`.
+/// Nutzt das letzte `')'`, weil `comm` Leerzeichen oder Klammern enthalten kann.
+pub(crate) fn parse_proc_stat_state_and_starttime(stat: &str) -> Option<(char, u64)> {
+    let close = stat.rfind(')')?;
+    let after = stat.get(close + 1..)?.trim_start();
+    let mut fields = after.split_whitespace();
+    let state = fields.next()?.chars().next()?;
+    // Nach `)` ist Feld 3 (`state`) Index 0 → Feld 22 (`starttime`) ist Index 19.
+    let starttime = fields.nth(18)?.parse::<u64>().ok()?;
+    Some((state, starttime))
+}
+
+/// Liest `(state, starttime)` eines lebenden Prozesses aus `/proc/<pid>/stat`.
+pub(crate) fn read_proc_state_and_starttime(pid: u32) -> Option<(char, u64)> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    parse_proc_stat_state_and_starttime(&stat)
+}
+
+/// Liest die Startzeit (`starttime`, jiffies seit Boot) eines Prozesses für PID-Reuse-Schutz.
+pub(crate) fn read_proc_starttime(pid: u32) -> Option<u64> {
+    read_proc_state_and_starttime(pid)
+        .filter(|(state, _)| *state != 'Z')
+        .map(|(_, starttime)| starttime)
+}
+
+/// Fail-closed `comm`-Prüfung (INV-I04): ein Lesefehler gilt als geschützt.
+pub(crate) fn is_pid_comm_protected_fail_closed(pid: u32) -> bool {
+    fs::read_to_string(format!("/proc/{pid}/comm"))
+        .map(|comm| is_protected_comm(&comm))
+        .unwrap_or(true)
+}
+
+/// Prüft unmittelbar vor einem Signal, dass dieselbe PID-Instanz noch läuft und ungeschützt ist (INV-I03/I04).
+pub(crate) fn verify_pid_before_signal(
+    pid: u32,
+    expected_starttime: u64,
+    actual_starttime: Option<u64>,
+    comm_protected: bool,
+) -> bool {
+    pid > 1 && actual_starttime == Some(expected_starttime) && !comm_protected
+}
+
 /// Prüft im fensterlosen `/proc`-Fallback, ob eine PID sicher per `SIGTERM` beendet werden darf.
 fn is_fallback_pid_safe(all_windows: &[serde_json::Value], pid: u32, own_pid: u32) -> bool {
     if pid == own_pid || pid <= 1 {
@@ -87,9 +129,7 @@ fn is_fallback_pid_safe(all_windows: &[serde_json::Value], pid: u32, own_pid: u3
     if window_refs.len() > 1 || window_refs.iter().any(|id| is_protected_app_id(id)) {
         return false;
     }
-    !fs::read_to_string(format!("/proc/{}/comm", pid))
-        .map(|comm| is_protected_comm(&comm))
-        .unwrap_or(false)
+    !is_pid_comm_protected_fail_closed(pid)
 }
 
 fn close_niri_window(win_id: u64) -> bool {
@@ -276,11 +316,12 @@ fn execute_app_control_typed(verb: AppVerb, raw_app: &str) -> Result<String, Str
                 .unwrap_or_else(|| app.clone());
 
             let targets = if !matches.is_empty() {
-                plan_kill_targets(&windows, &matches, own_pid, |pid| {
-                    fs::read_to_string(format!("/proc/{}/comm", pid))
-                        .map(|comm| is_protected_comm(&comm))
-                        .unwrap_or(false)
-                })
+                plan_kill_targets(
+                    &windows,
+                    &matches,
+                    own_pid,
+                    is_pid_comm_protected_fail_closed,
+                )
             } else {
                 find_user_processes_by_name(&app)
                     .into_iter()
@@ -293,6 +334,15 @@ fn execute_app_control_typed(verb: AppVerb, raw_app: &str) -> Result<String, Str
                 return Err(format!("Keine laufende Anwendung »{}« gefunden.", app));
             }
 
+            // PID-Startzeiten zum Planungszeitpunkt einfangen (INV-I03: PID-Reuse-Schutz).
+            let planned_starttimes: HashMap<u32, u64> = targets
+                .iter()
+                .filter_map(|t| match t {
+                    KillTarget::TerminatePid(pid) => read_proc_starttime(*pid).map(|st| (*pid, st)),
+                    KillTarget::CloseWindow(_) => None,
+                })
+                .collect();
+
             let mut results = Vec::new();
             for target in targets {
                 match target {
@@ -302,6 +352,17 @@ fn execute_app_control_typed(verb: AppVerb, raw_app: &str) -> Result<String, Str
                         }
                     }
                     KillTarget::TerminatePid(pid) => {
+                        let Some(&expected_st) = planned_starttimes.get(&pid) else {
+                            continue;
+                        };
+                        if !verify_pid_before_signal(
+                            pid,
+                            expected_st,
+                            read_proc_starttime(pid),
+                            is_pid_comm_protected_fail_closed(pid),
+                        ) {
+                            continue;
+                        }
                         let ok = Command::new("kill")
                             .args(["-TERM", &pid.to_string()])
                             .stdin(Stdio::null())

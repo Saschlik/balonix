@@ -111,6 +111,69 @@ pub fn read_nixos_generations(limit: usize) -> Result<String, String> {
     ))
 }
 
+/// Prüft die Caffeine-PID-Datei mit Prozess-Identität (`INV-I02`), kompatibel mit
+/// `<pid> <starttime>` (neu) und reinem `<pid>` (Legacy über `/proc/<pid>/cmdline`).
+pub(crate) fn is_idle_inhibit_pid_active_with<FStat, FCmd>(
+    raw: &str,
+    mut read_stat: FStat,
+    mut read_cmdline: FCmd,
+) -> bool
+where
+    FStat: FnMut(u32) -> Option<(char, u64)>,
+    FCmd: FnMut(u32) -> Option<Vec<u8>>,
+{
+    let mut parts = raw.split_whitespace();
+    let Some(pid) = parts.next().and_then(|p| p.parse::<u32>().ok()) else {
+        return false;
+    };
+    if pid <= 1 {
+        return false;
+    }
+    let expected_starttime = match parts.next() {
+        Some(tok) => match tok.parse::<u64>() {
+            Ok(st) => Some(st),
+            Err(_) => return false,
+        },
+        None => None,
+    };
+    let Some((state, actual_starttime)) = read_stat(pid) else {
+        return false;
+    };
+    if state == 'Z' {
+        return false;
+    }
+    if let Some(exp) = expected_starttime {
+        if actual_starttime != exp {
+            return false;
+        }
+    }
+    let Some(cmdline) = read_cmdline(pid) else {
+        return false;
+    };
+    let argv0 = cmdline
+        .split(|&b| b == 0)
+        .next()
+        .map(|s| String::from_utf8_lossy(s))
+        .unwrap_or_default();
+    let base = Path::new(argv0.as_ref())
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    base == "systemd-inhibit" || base == ".systemd-inhibit-wrapped"
+}
+
+fn is_idle_inhibit_active(pid_file: &Path) -> bool {
+    let Ok(raw) = fs::read_to_string(pid_file) else {
+        return false;
+    };
+    is_idle_inhibit_pid_active_with(
+        &raw,
+        super::apps_exec::read_proc_state_and_starttime,
+        |pid| fs::read(format!("/proc/{pid}/cmdline")).ok(),
+    )
+}
+
 /// Führt `SystemInspectIntent` aus.
 pub fn execute_system_inspect_intent(
     home_dir: &str,
@@ -176,17 +239,7 @@ pub fn execute_system_inspect_intent(
             // togglet immer, daher prüfen wir zuerst den Ist-Zustand
             // (~/.cache/balonix/idle_inhibit.pid, siehe display.py PID_FILE).
             let pid_file = Path::new(home_dir).join(".cache/balonix/idle_inhibit.pid");
-            let is_on = fs::read_to_string(&pid_file)
-                .ok()
-                .and_then(|s| s.trim().parse::<u32>().ok())
-                .map(|pid| {
-                    Command::new(crate::harness::resolve_system_bin("kill"))
-                        .args(["-0", &pid.to_string()])
-                        .status()
-                        .map(|st| st.success())
-                        .unwrap_or(false)
-                })
-                .unwrap_or(false);
+            let is_on = is_idle_inhibit_active(&pid_file);
             let desired = match mode.as_str() {
                 "on" | "an" | "enable" => Some(true),
                 "off" | "aus" | "disable" => Some(false),
@@ -277,5 +330,56 @@ mod tests {
             SystemInspectIntent::parse_tool("theme scheme bad;rm -rf"),
             None
         );
+    }
+
+    #[test]
+    fn idle_inhibit_pid_requires_matching_identity() {
+        let stat_ok = |pid: u32| (pid == 4242).then_some(('S', 12345));
+        let stat_zombie = |pid: u32| (pid == 4242).then_some(('Z', 12345));
+        let cmd_inhibit =
+            |_: u32| Some(b"/run/current-system/sw/bin/systemd-inhibit\0--what=idle\0".to_vec());
+        let cmd_wrapped =
+            |_: u32| Some(b"/nix/store/x/bin/.systemd-inhibit-wrapped\0--what=idle\0".to_vec());
+        let cmd_sleep = |_: u32| Some(b"/usr/bin/sleep\0infinity\0".to_vec());
+
+        assert!(is_idle_inhibit_pid_active_with(
+            "4242 12345\n",
+            stat_ok,
+            cmd_inhibit
+        ));
+        assert!(is_idle_inhibit_pid_active_with(
+            "4242 12345\n",
+            stat_ok,
+            cmd_wrapped
+        ));
+        assert!(!is_idle_inhibit_pid_active_with(
+            "4242 99999\n",
+            stat_ok,
+            cmd_inhibit
+        ));
+        assert!(!is_idle_inhibit_pid_active_with(
+            "4242 12345\n",
+            stat_zombie,
+            cmd_inhibit
+        ));
+        assert!(!is_idle_inhibit_pid_active_with(
+            "4242 12345\n",
+            stat_ok,
+            cmd_sleep
+        ));
+        // Legacy bare PID: akzeptiert nur echten systemd-inhibit-Prozess.
+        assert!(is_idle_inhibit_pid_active_with(
+            "4242\n",
+            stat_ok,
+            cmd_inhibit
+        ));
+        assert!(!is_idle_inhibit_pid_active_with(
+            "4242\n", stat_ok, cmd_sleep
+        ));
+        assert!(!is_idle_inhibit_pid_active_with(
+            "4242 notanumber\n",
+            stat_ok,
+            cmd_inhibit
+        ));
     }
 }

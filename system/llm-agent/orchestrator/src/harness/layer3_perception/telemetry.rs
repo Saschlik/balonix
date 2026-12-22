@@ -4,19 +4,34 @@ use std::ffi::CString;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
-use super::{MonitorOutputItem, PerceptionEngine};
+use super::{run_output_with_timeout, MonitorOutputItem, PerceptionEngine, PERCEPTION_CMD_TIMEOUT};
 
 impl PerceptionEngine {
-    /// Probe all active displays and monitor modes from Niri compositor IPC (< 2 ms).
+    /// Probe all active displays and monitor modes from Niri compositor IPC (< 2 ms, 1.5s TTL cache).
     /// Pure deterministic parsing; 100% universal across any vendor, model, or orientation.
     pub fn probe_display_outputs_list() -> Vec<MonitorOutputItem> {
-        let out = Command::new("niri").args(["msg", "-j", "outputs"]).output();
+        type OutputCacheSlot = Option<(Instant, Vec<MonitorOutputItem>)>;
+        static OUTPUTS_CACHE: OnceLock<Mutex<OutputCacheSlot>> = OnceLock::new();
+        let cache = OUTPUTS_CACHE.get_or_init(|| Mutex::new(None));
+        if let Ok(guard) = cache.lock() {
+            if let Some((ts, cached)) = guard.as_ref() {
+                if ts.elapsed() < Duration::from_millis(1500) {
+                    return cached.clone();
+                }
+            }
+        }
+
+        let out = run_output_with_timeout(
+            Command::new("niri").args(["msg", "-j", "outputs"]),
+            PERCEPTION_CMD_TIMEOUT,
+        );
 
         let mut monitors = Vec::new();
 
-        if let Ok(output) = out {
+        if let Some(output) = out {
             if output.status.success() {
                 if let Ok(serde_json::Value::Object(map)) = serde_json::from_slice(&output.stdout) {
                     for (key, val) in map {
@@ -33,12 +48,11 @@ impl PerceptionEngine {
                             .replace("Inc.", "")
                             .trim()
                             .to_string();
+                        let clean_make_low = clean_make.to_lowercase();
 
                         let raw_model = val.get("model").and_then(|v| v.as_str()).unwrap_or("");
                         let model_label = if clean_make.is_empty()
-                            || raw_model
-                                .to_lowercase()
-                                .contains(&clean_make.to_lowercase())
+                            || raw_model.to_lowercase().contains(&clean_make_low)
                         {
                             raw_model.to_string()
                         } else {
@@ -102,6 +116,9 @@ impl PerceptionEngine {
 
         // Sort left-to-right according to physical desktop layout
         monitors.sort_by_key(|m| m.pos_x);
+        if let Ok(mut guard) = cache.lock() {
+            *guard = Some((Instant::now(), monitors.clone()));
+        }
         monitors
     }
 

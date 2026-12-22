@@ -15,16 +15,19 @@
 
 mod catalog_index;
 mod exec;
+mod polarity;
 
+use crate::harness::layer4_intent::vector_head::active_verified_head;
 use crate::harness::layer4_intent::{
-    chitchat_reply, is_chitchat, IntentKind, IntentSignal, AMBIGUITY_MARGIN,
-    KIND_OVERRIDE_CONFIDENCE,
+    chitchat_reply, contains_conditional_or_soft_refusal, is_chitchat, IntentKind, IntentSignal,
+    IntentSource, AMBIGUITY_MARGIN, KIND_OVERRIDE_CONFIDENCE,
 };
 use crate::harness::layer6_talents::vector_os::{self, VectorOsSpec};
 use crate::harness::layer6_talents::TalentRegistry;
 
 pub use catalog_index::{
-    match_catalog_vectors, CatalogEntryMeta, CatalogItemVector, CatalogVectorIndex,
+    match_catalog_vectors, match_catalog_vectors_with_thresholds, CatalogEntryMeta,
+    CatalogItemVector, CatalogVectorIndex,
 };
 pub(super) use exec::{execute_catalog_action, try_execute_semantic_stage1};
 
@@ -224,7 +227,7 @@ pub fn decide_semantic_route_with_vector_os(
         return SemanticDecision::ChitchatReply(chitchat_reply(query));
     }
 
-    if flags.has_negation {
+    if flags.has_negation || contains_conditional_or_soft_refusal(query) {
         return SemanticDecision::None;
     }
 
@@ -234,16 +237,78 @@ pub fn decide_semantic_route_with_vector_os(
     if !sig.is_semantic() {
         return SemanticDecision::None;
     }
+    // ADR-0015 R5: `requires = "interpretation"` (Escalate) is NEVER converted back into an action.
+    if sig.kind == IntentKind::Escalate {
+        return SemanticDecision::None;
+    }
+
+    let calibrated_head = (sig.source == IntentSource::VectorHead)
+        .then(active_verified_head)
+        .flatten();
+    let (direct_floor, ambig_floor, tie_margin, cat_direct_floor, cat_tie_margin) =
+        if let Some(h) = calibrated_head.as_deref() {
+            (
+                h.calibration.metric_direct_floor,
+                h.calibration.metric_ambiguity_floor,
+                h.calibration.metric_min_margin,
+                h.calibration.metric_direct_floor,
+                h.calibration.metric_min_margin,
+            )
+        } else {
+            (
+                VECTOR_OS_DIRECT_FLOOR,
+                TALENT_AMBIGUITY_FLOOR,
+                VECTOR_OS_TIE_MARGIN,
+                CATALOG_DIRECT_FLOOR,
+                CATALOG_TIE_MARGIN,
+            )
+        };
+    let talent_action_floor = calibrated_head
+        .as_deref()
+        .map(|h| h.calibration.metric_direct_floor)
+        .unwrap_or(STAGE1_ACTION_FLOOR);
+    let talent_ro_floor = calibrated_head
+        .as_deref()
+        .map(|h| h.calibration.metric_direct_floor)
+        .unwrap_or(STAGE1_READONLY_FLOOR);
+    let vec_tie_breaker_floor = calibrated_head
+        .as_deref()
+        .map(|h| h.calibration.metric_direct_floor)
+        .unwrap_or(VECTOR_OS_TIE_BREAKER_FLOOR);
+    let talent_margin = calibrated_head
+        .as_deref()
+        .map(|h| h.calibration.metric_min_margin)
+        .unwrap_or(AMBIGUITY_MARGIN);
 
     let has_num = query_has_numeric_param(query);
-    let semantic_blocks_mutation = matches!(sig.kind, IntentKind::Question | IntentKind::Chitchat)
-        && sig.kind_confidence >= KIND_OVERRIDE_CONFIDENCE;
+    let is_question_effective = flags.is_question_or_chat || sig.kind == IntentKind::Question;
+    // Even a narrow-margin `Question` or `Chitchat` signal (e.g. capped below KIND_OVERRIDE_CONFIDENCE)
+    // must block mutating Stage-1 actions — never guess when mood leans non-imperative.
+    let semantic_blocks_mutation = matches!(
+        sig.kind,
+        IntentKind::Question | IntentKind::Chitchat | IntentKind::Escalate
+    );
     let can_mutate =
         !flags.is_readonly_mode && !flags.is_question_or_chat && !semantic_blocks_mutation;
 
+    let filtered_vec_storage: Option<Vec<(&str, f32)>> = vector_os_scores.map(|raw| {
+        raw.iter()
+            .copied()
+            .filter(|&(id, _)| {
+                vector_os::find_spec(id).is_some_and(|sp| {
+                    polarity::spec_compatible_with_intent(
+                        sp,
+                        &q_lower,
+                        has_num,
+                        is_question_effective,
+                    )
+                })
+            })
+            .collect()
+    });
+    let vector_os_scores = filtered_vec_storage.as_deref();
+
     // 0. Read-only Vector-OS inspection (PipeWire status/streams, open Niri windows, now playing).
-    // Allowed even for questions and in ReadOnlyCognitive mode; when mutation is allowed, a
-    // read-only tool only wins here if no mutating Vector-OS tool scored strictly higher.
     if let Some(scores) = vector_os_scores {
         let top_ro_vec_score = scores
             .iter()
@@ -273,18 +338,13 @@ pub fn decide_semantic_route_with_vector_os(
             .map(|c| c.score)
             .unwrap_or(f32::NEG_INFINITY);
 
-        if top_ro_vec_score >= VECTOR_OS_DIRECT_FLOOR
+        if top_ro_vec_score >= direct_floor
             && top_ro_vec_score >= top_mut_vec_score
             && top_ro_vec_score >= top_ro_core_score
         {
-            if let Some(decision) = match_vector_os_scores(
-                scores,
-                false,
-                true,
-                has_num,
-                VECTOR_OS_DIRECT_FLOOR,
-                VECTOR_OS_TIE_MARGIN,
-            ) {
+            if let Some(decision) =
+                match_vector_os_scores(scores, false, true, has_num, direct_floor, tie_margin)
+            {
                 match decision {
                     SemanticDecision::VectorOsAmbiguous { .. } if flags.skip_ambiguity_stages => {}
                     other => return other,
@@ -293,14 +353,12 @@ pub fn decide_semantic_route_with_vector_os(
         }
     }
 
-    // 1. Vector A/B Ambiguity across Core Talents (replaces keyword counts when embedding is live).
-    // A sharp, unambiguous Vector-OS match (e.g. `pw.mic_mute_toggle` across overlapping audio talents)
-    // is allowed to break a vague Core-Talent tie cleanly.
+    // 1. Vector A/B Ambiguity across Core Talents.
     if !flags.skip_ambiguity_stages
         && !flags.is_question_or_chat
         && !flags.is_readonly_mode
         && sig.candidates.len() >= 2
-        && sig.is_ambiguous(AMBIGUITY_MARGIN)
+        && sig.is_ambiguous(talent_margin)
     {
         if can_mutate {
             if let Some(scores) = vector_os_scores {
@@ -309,8 +367,8 @@ pub fn decide_semantic_route_with_vector_os(
                     true,
                     false,
                     has_num,
-                    VECTOR_OS_TIE_BREAKER_FLOOR,
-                    VECTOR_OS_TIE_MARGIN,
+                    vec_tie_breaker_floor,
+                    tie_margin,
                 ) {
                     return decision;
                 }
@@ -320,8 +378,8 @@ pub fn decide_semantic_route_with_vector_os(
         let b = &sig.candidates[1];
         if can_mutate
             && sig.kind == IntentKind::Action
-            && a.score >= TALENT_AMBIGUITY_FLOOR
-            && b.score >= 0.74
+            && a.score >= ambig_floor
+            && b.score >= (ambig_floor - 0.04).max(0.0)
         {
             let talents = TalentRegistry::core_talents();
             let name_of = |id: &str| -> String {
@@ -340,17 +398,17 @@ pub fn decide_semantic_route_with_vector_os(
         }
     }
 
-    // 2. Unambiguous Core Talent routing via `embeddinggemma-2` vectors.
-    if !sig.is_ambiguous(AMBIGUITY_MARGIN) {
+    // 2. Unambiguous Core Talent routing.
+    if !sig.is_ambiguous(talent_margin) {
         if let Some(top) = sig.top_candidate() {
-            if is_readonly_stage1_talent(&top.talent_id) && top.score >= STAGE1_READONLY_FLOOR {
+            if is_readonly_stage1_talent(&top.talent_id) && top.score >= talent_ro_floor {
                 return SemanticDecision::TalentDirect {
                     talent_id: top.talent_id.clone(),
                 };
             }
             if can_mutate
                 && is_action_stage1_talent(&top.talent_id)
-                && top.score >= STAGE1_ACTION_FLOOR
+                && top.score >= talent_action_floor
             {
                 return SemanticDecision::TalentDirect {
                     talent_id: top.talent_id.clone(),
@@ -362,14 +420,9 @@ pub fn decide_semantic_route_with_vector_os(
     // 3. Direct Vector-OS tools (Wayland/Niri, PipeWire, MPRIS) — zero LLM tokens.
     if can_mutate {
         if let Some(scores) = vector_os_scores {
-            if let Some(decision) = match_vector_os_scores(
-                scores,
-                true,
-                false,
-                has_num,
-                VECTOR_OS_DIRECT_FLOOR,
-                VECTOR_OS_TIE_MARGIN,
-            ) {
+            if let Some(decision) =
+                match_vector_os_scores(scores, true, false, has_num, direct_floor, tie_margin)
+            {
                 match decision {
                     SemanticDecision::VectorOsAmbiguous { .. } if flags.skip_ambiguity_stages => {}
                     other => return other,
@@ -378,10 +431,12 @@ pub fn decide_semantic_route_with_vector_os(
         }
     }
 
-    // 4. Catalog 129-action vector matching (`intent-index.f32`).
+    // 4. Catalog vector matching (`intent-index.f32`).
     if can_mutate {
         if let (Some(q_vec), Some(cat)) = (sig.query_vec.as_deref(), catalog) {
-            if let Some(decision) = match_catalog_vectors(q_vec, cat) {
+            if let Some(decision) =
+                match_catalog_vectors_with_thresholds(q_vec, cat, cat_direct_floor, cat_tie_margin)
+            {
                 match decision {
                     SemanticDecision::CatalogAmbiguous { .. } if flags.skip_ambiguity_stages => {}
                     other => return other,

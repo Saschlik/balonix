@@ -48,27 +48,53 @@ pub fn is_safe_for_semantic_launch(entry: &DesktopEntry) -> bool {
         return false;
     }
 
-    // Walk past optional leading `env` + `KEY=VALUE` assignments to inspect the real binary.
+    // Walk past optional leading (possibly nested) `env` + flags + `KEY=VALUE` assignments.
+    // Strictly reject split-string options (`-S`, `--split-string`, bundled `-iS`/`-vS`) which
+    // otherwise hide a shell or interpreter inside a single argument token.
     let mut idx = 0usize;
-    if let Some(first) = entry.exec_args.first() {
-        let first_base = Path::new(first)
+    let mut target_idx = None;
+    while idx < entry.exec_args.len() {
+        let cur = &entry.exec_args[idx];
+        let cur_base = Path::new(cur)
             .file_name()
             .and_then(|s| s.to_str())
-            .unwrap_or(first.as_str())
+            .unwrap_or(cur.as_str())
             .to_lowercase();
-        if first_base == "env" {
-            idx = 1;
-            while idx < entry.exec_args.len() {
-                let tok = &entry.exec_args[idx];
-                if tok.starts_with('-') || tok.contains('=') {
-                    idx += 1;
-                } else {
-                    break;
-                }
+        if cur_base != "env" {
+            target_idx = Some(idx);
+            break;
+        }
+        idx += 1;
+        while idx < entry.exec_args.len() {
+            let tok = &entry.exec_args[idx];
+            if tok == "--" {
+                idx += 1;
+                break;
             }
+            if tok == "--split-string" || tok.starts_with("--split-string=") {
+                return false;
+            }
+            if tok.starts_with('-') && !tok.starts_with("--") && tok[1..].contains('S') {
+                return false;
+            }
+            if matches!(
+                tok.as_str(),
+                "-u" | "--unset" | "-C" | "--chdir" | "-a" | "--argv0" | "-P"
+            ) {
+                idx += 2;
+                continue;
+            }
+            if tok.starts_with('-') || tok.contains('=') {
+                idx += 1;
+                continue;
+            }
+            break;
         }
     }
 
+    let Some(idx) = target_idx else {
+        return false;
+    };
     let Some(target) = entry.exec_args.get(idx) else {
         return false;
     };
@@ -77,6 +103,9 @@ pub fn is_safe_for_semantic_launch(entry: &DesktopEntry) -> bool {
         .and_then(|s| s.to_str())
         .unwrap_or(target.as_str())
         .to_lowercase();
+    if target_bin.is_empty() || target_bin.chars().any(char::is_whitespace) {
+        return false;
+    }
 
     const BLOCKED_SHELLS_AND_NET: &[&str] = &[
         "sh", "bash", "dash", "zsh", "fish", "ksh", "csh", "tcsh", "ash", "pwsh", "curl", "wget",

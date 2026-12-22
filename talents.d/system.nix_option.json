@@ -24,14 +24,6 @@
     {
       "before": "nixos-option ",
       "lang": "de"
-    },
-    {
-      "before": "nix option ",
-      "lang": "en"
-    },
-    {
-      "before": "nixos option ",
-      "lang": "en"
     }
   ],
   "timeout_ms": 15000

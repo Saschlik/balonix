@@ -22,9 +22,30 @@ def _run(cmd, timeout=0.8):
 
 
 def _pid_alive(pid_path):
+    """Checks '<pid> <starttime>' (or legacy bare '<pid>') against systemd-inhibit identity."""
     try:
         with open(pid_path, "r", encoding="utf-8") as fh:
-            pid = int(fh.read().strip())
+            parts = fh.readline().strip().split()
+        if not parts or not parts[0].isdigit():
+            return False
+        pid = int(parts[0])
+        if len(parts) >= 2:
+            if not parts[1].isdigit():
+                return False
+            with open(f"/proc/{pid}/stat", "r", encoding="utf-8") as sf:
+                raw = sf.read()
+            rparen = raw.rfind(")")
+            fields = raw[rparen + 1:].split() if rparen >= 0 else []
+            if len(fields) <= 19 or fields[19] != parts[1]:
+                return False
+        with open(f"/proc/{pid}/cmdline", "rb") as cf:
+            args = [p for p in cf.read(4096).split(b"\0") if p][:4]
+        if not any(
+            os.path.basename(t.decode("utf-8", errors="ignore"))
+            in ("systemd-inhibit", ".systemd-inhibit-wrapped")
+            for t in args
+        ):
+            return False
         os.kill(pid, 0)
         return True
     except Exception:

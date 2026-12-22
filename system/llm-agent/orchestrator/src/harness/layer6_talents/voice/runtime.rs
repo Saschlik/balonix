@@ -21,26 +21,75 @@ pub(super) fn notify(title: &str, body: &str, timeout_ms: u32) {
     }
 }
 
-fn pid_is_alive(pid: i32) -> bool {
-    if pid <= 0 {
-        return false;
+fn format_pid_identity(pid: u32) -> String {
+    match crate::harness::layer6_talents::apps_exec::read_proc_starttime(pid) {
+        Some(st) => format!("{pid}:{st}"),
+        None => pid.to_string(),
     }
-    Path::new(&format!("/proc/{}", pid)).exists()
 }
 
-fn kill_pid_cleanly(pid: i32) {
-    if pid <= 0 {
+fn parse_pid_identity(tok: &str) -> Option<(i32, Option<u64>)> {
+    if let Some((pid_s, st_s)) = tok.split_once(':') {
+        let pid = pid_s.parse::<i32>().ok().filter(|&p| p > 1)?;
+        let st = st_s.parse::<u64>().ok()?;
+        Some((pid, Some(st)))
+    } else {
+        let pid = tok.parse::<i32>().ok().filter(|&p| p > 1)?;
+        Some((pid, None))
+    }
+}
+
+fn pid_matches_identity(pid: i32, expected_starttime: Option<u64>) -> bool {
+    if pid <= 1 {
+        return false;
+    }
+    let Some((state, actual_st)) =
+        crate::harness::layer6_talents::apps_exec::read_proc_state_and_starttime(pid as u32)
+    else {
+        return false;
+    };
+    if state == 'Z' {
+        return false;
+    }
+    // Fail-closed bei PID-Reuse: wenn eine Startzeit gespeichert wurde, muss sie exakt stimmen.
+    match expected_starttime {
+        Some(exp) => actual_st == exp,
+        None => {
+            // Legacy-PID ohne Startzeit: nur bekannte Voice-Hilfsprozesse signalisieren.
+            fs::read_to_string(format!("/proc/{pid}/comm"))
+                .map(|c| {
+                    let c = c.trim().trim_start_matches('.').to_lowercase();
+                    [
+                        "piper",
+                        "pw-play",
+                        "pw-record",
+                        "espeak",
+                        "spd-say",
+                        "python",
+                    ]
+                    .iter()
+                    .any(|p| c.starts_with(p))
+                })
+                .unwrap_or(false)
+        }
+    }
+}
+
+fn kill_pid_identity_cleanly(pid: i32, expected_starttime: Option<u64>) {
+    if !pid_matches_identity(pid, expected_starttime) {
         return;
     }
     send_signal(pid, libc::SIGTERM);
     let start = Instant::now();
     while start.elapsed() < Duration::from_millis(800) {
-        if !pid_is_alive(pid) {
+        if !pid_matches_identity(pid, expected_starttime) {
             return;
         }
         thread::sleep(Duration::from_millis(40));
     }
-    send_signal(pid, libc::SIGKILL);
+    if pid_matches_identity(pid, expected_starttime) {
+        send_signal(pid, libc::SIGKILL);
+    }
 }
 
 /// Einziger Signal-Sendepunkt dieses Moduls (R-01: genau ein Sicherheitsblock).
@@ -81,8 +130,8 @@ pub fn stop_speaking() -> Result<(), String> {
     let pid_file = voice_dir.join("tts.pid");
     if let Ok(raw) = fs::read_to_string(&pid_file) {
         for tok in raw.split_whitespace() {
-            if let Ok(pid) = tok.parse::<i32>() {
-                kill_pid_cleanly(pid);
+            if let Some((pid, st)) = parse_pid_identity(tok) {
+                kill_pid_identity_cleanly(pid, st);
             }
         }
     }
@@ -208,7 +257,14 @@ fn speak_with_piper(
             })?;
 
         let play_pid = play_child.id();
-        let _ = write_private_file(&pid_file, &format!("{} {}", piper_pid, play_pid));
+        let _ = write_private_file(
+            &pid_file,
+            &format!(
+                "{} {}",
+                format_pid_identity(piper_pid),
+                format_pid_identity(play_pid)
+            ),
+        );
 
         let play_status = play_child
             .wait()
@@ -233,7 +289,7 @@ fn speak_fallback(text: &str, voice_dir: &Path) -> Result<String, String> {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("espeak-ng Start fehlgeschlagen: {}", e))?;
-        let _ = write_private_file(&pid_file, &child.id().to_string());
+        let _ = write_private_file(&pid_file, &format_pid_identity(child.id()));
         let _ = child.wait();
         return Ok("✓ 🔊 Text über Fallback (`espeak-ng`) vorgelesen.".to_string());
     }
@@ -244,7 +300,7 @@ fn speak_fallback(text: &str, voice_dir: &Path) -> Result<String, String> {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("spd-say Start fehlgeschlagen: {}", e))?;
-        let _ = write_private_file(&pid_file, &child.id().to_string());
+        let _ = write_private_file(&pid_file, &format_pid_identity(child.id()));
         let _ = child.wait();
         return Ok("✓ 🔊 Text über Fallback (`spd-say`) vorgelesen.".to_string());
     }
@@ -367,9 +423,9 @@ pub fn dictate_toggle(home_dir: &str) -> Result<String, String> {
     let wav_file = voice_dir.join("dictate.wav");
 
     if let Ok(raw_pid) = fs::read_to_string(&pid_file) {
-        if let Ok(pid) = raw_pid.trim().parse::<i32>() {
-            if pid_is_alive(pid) {
-                kill_pid_cleanly(pid);
+        if let Some((pid, st)) = parse_pid_identity(raw_pid.trim()) {
+            if pid_matches_identity(pid, st) {
+                kill_pid_identity_cleanly(pid, st);
                 let _ = fs::remove_file(&pid_file);
                 notify("⏳ Transkribiere…", "Whisper verarbeitet Audio…", 5000);
 
@@ -424,7 +480,7 @@ pub fn dictate_toggle(home_dir: &str) -> Result<String, String> {
         .spawn()
         .map_err(|e| format!("Aufnahme-Start fehlgeschlagen: {}", e))?;
 
-    write_private_file(&pid_file, &child.id().to_string())?;
+    write_private_file(&pid_file, &format_pid_identity(child.id()))?;
     notify(
         "🎙 Diktat aktiv",
         "Shortcut erneut drücken zum Transkribieren & Einfügen…",
@@ -444,8 +500,8 @@ pub fn pill_start(home_dir: &str) -> Result<serde_json::Value, String> {
     let wav_file = voice_dir.join("pill.wav");
 
     if let Ok(raw_pid) = fs::read_to_string(&pid_file) {
-        if let Ok(pid) = raw_pid.trim().parse::<i32>() {
-            if pid_is_alive(pid) {
+        if let Some((pid, st)) = parse_pid_identity(raw_pid.trim()) {
+            if pid_matches_identity(pid, st) {
                 return Ok(serde_json::json!({"ok": true, "recording": true}));
             }
         }
@@ -471,7 +527,7 @@ pub fn pill_start(home_dir: &str) -> Result<serde_json::Value, String> {
         .spawn()
         .map_err(|e| format!("Aufnahme-Start fehlgeschlagen: {}", e))?;
 
-    write_private_file(&pid_file, &child.id().to_string())?;
+    write_private_file(&pid_file, &format_pid_identity(child.id()))?;
     Ok(serde_json::json!({"ok": true, "recording": true}))
 }
 
@@ -483,8 +539,8 @@ pub fn pill_stop(home_dir: &str) -> Result<serde_json::Value, String> {
     let wav_file = voice_dir.join("pill.wav");
 
     if let Ok(raw_pid) = fs::read_to_string(&pid_file) {
-        if let Ok(pid) = raw_pid.trim().parse::<i32>() {
-            kill_pid_cleanly(pid);
+        if let Some((pid, st)) = parse_pid_identity(raw_pid.trim()) {
+            kill_pid_identity_cleanly(pid, st);
         }
         let _ = fs::remove_file(&pid_file);
     }

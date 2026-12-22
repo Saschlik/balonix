@@ -5,7 +5,7 @@
 //! 3. `layer3_perception`: 100% Reactive Standby, Niri IPC, Android-Style Privacy Block-Out (`block-out-from`), Pain Memory.
 //! 4. `layer4_scheduler`: 4-Stage Routing Cascade, `ConceptPlanner` Trait, Interactive A/B Disambiguation with Learning.
 //! 5. `layer5_safety`: Neuro-Symbolic Safety Cage, Transparent AST Check, 4 Zones, Zero-Cost OS `Strg+Z` (Btrfs CoW).
-//! 6. `layer6_talents`: Developer-Compiled `trait Talent`, 5 Core Talents, Atomic Bundled TL;DR Transactions.
+//! 6. `layer6_talents`: Developer-Compiled Talents, Declarative Recipes, Atomic Bundled TL;DR Transactions.
 //! 7. `layer7_memory`: Strict `~/.local/share/balonix/state/` Separation, Zero-Ghost Guarantee, A/B Preference Store.
 //! 8. `layer8_ipc`: Real-Time Unix Socket, Unified Omni-Bar Protocol, Settings Controller.
 
@@ -26,36 +26,57 @@ pub mod stage;
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
+
+fn is_valid_balonix_root(p: &std::path::Path) -> bool {
+    p.exists() && (p.join("flake.nix").exists() || p.join("configs").exists())
+}
+
+fn cached_git_toplevel() -> Option<PathBuf> {
+    let cwd = std::env::current_dir().ok()?;
+    type GitRootCache = Option<(PathBuf, Option<PathBuf>)>;
+    static CACHE: OnceLock<Mutex<GitRootCache>> = OnceLock::new();
+    let slot = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = slot.lock() {
+        if let Some((cached_cwd, cached_root)) = guard.as_ref() {
+            if *cached_cwd == cwd {
+                return cached_root.clone();
+            }
+        }
+    }
+    let probed = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
+        .filter(|p| is_valid_balonix_root(p));
+    if let Ok(mut guard) = slot.lock() {
+        *guard = Some((cwd, probed.clone()));
+    }
+    probed
+}
 
 /// Dynamically resolves the true BalonixOS repository / installation root directory.
 /// Never assumes fixed paths like `~/balonixOS`!
 pub fn resolve_balonix_root(home_dir: &str) -> PathBuf {
-    // 1. Explicit environment variables take top priority
+    // 1. Explicit environment variables take top priority (always read dynamically for test isolation)
     if let Ok(val) = std::env::var("BALONIX_ROOT") {
         let p = PathBuf::from(val);
-        if p.exists() && (p.join("flake.nix").exists() || p.join("configs").exists()) {
+        if is_valid_balonix_root(&p) {
             return p;
         }
     }
     if let Ok(val) = std::env::var("BALONIX_DIR") {
         let p = PathBuf::from(val);
-        if p.exists() && (p.join("flake.nix").exists() || p.join("configs").exists()) {
+        if is_valid_balonix_root(&p) {
             return p;
         }
     }
 
-    // 2. Query git toplevel if we are inside a working tree
-    if let Ok(out) = Command::new("git")
-        .args(["rev-parse", "--show-toplevel"])
-        .output()
-    {
-        if out.status.success() {
-            let p_str = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let p = PathBuf::from(p_str);
-            if p.exists() && (p.join("flake.nix").exists() || p.join("configs").exists()) {
-                return p;
-            }
-        }
+    // 2. Query cached git toplevel if we are inside a working tree
+    if let Some(p) = cached_git_toplevel() {
+        return p;
     }
 
     // 3. Candidate search paths
@@ -67,7 +88,7 @@ pub fn resolve_balonix_root(home_dir: &str) -> PathBuf {
     ];
 
     for c in candidates {
-        if c.exists() && (c.join("flake.nix").exists() || c.join("configs").exists()) {
+        if is_valid_balonix_root(&c) {
             return c;
         }
     }
@@ -273,5 +294,20 @@ mod tests {
         assert_eq!(base64_encode(b"fo"), "Zm8=");
         assert_eq!(base64_encode(b"foo"), "Zm9v");
         assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn resolve_balonix_root_respects_dynamic_env_override() {
+        let tmp = std::env::temp_dir().join(format!("balonix-root-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("configs")).unwrap();
+        let prev = std::env::var_os("BALONIX_ROOT");
+        std::env::set_var("BALONIX_ROOT", &tmp);
+        assert_eq!(super::resolve_balonix_root("/nonexistent"), tmp);
+        match prev {
+            Some(v) => std::env::set_var("BALONIX_ROOT", v),
+            None => std::env::remove_var("BALONIX_ROOT"),
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

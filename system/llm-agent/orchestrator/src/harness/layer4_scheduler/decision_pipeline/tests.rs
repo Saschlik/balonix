@@ -560,3 +560,57 @@ fn world_time_clause_routes_to_unit_calc_timezone() {
         None
     );
 }
+
+#[test]
+fn timer_with_duration_and_off_cancels_instead_of_starting_new_timer() {
+    use crate::harness::layer6_talents::clock_app::ClockAppIntent;
+    assert_eq!(
+        plan_decision_pipeline("/nonexistent", "mach den 10 minuten timer aus", None)
+            .expect("must cancel timer")
+            .steps,
+        vec![DecisionStep::Clock(ClockAppIntent::CancelTimer {
+            target: None
+        })]
+    );
+    assert_eq!(
+        plan_decision_pipeline("/nonexistent", "timer 25 min ausschalten", None)
+            .expect("must cancel timer")
+            .steps,
+        vec![DecisionStep::Clock(ClockAppIntent::CancelTimer {
+            target: None
+        })]
+    );
+}
+
+#[test]
+fn dictation_prefix_and_prepositional_aus_never_turn_dpms_off() {
+    assert_eq!(
+        plan_decision_pipeline(
+            "/nonexistent",
+            "notiere: monitor aus dem schrank holen",
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        plan_decision_pipeline("/nonexistent", "monitor aus dem schrank holen", None),
+        None
+    );
+    assert_eq!(
+        plan_decision_pipeline("/nonexistent", "\"monitor aus\"", None),
+        None
+    );
+    // Genuine DPMS off commands continue to work cleanly.
+    assert_eq!(
+        plan_decision_pipeline("/nonexistent", "monitore aus", None)
+            .expect("dpms off")
+            .steps,
+        vec![DecisionStep::DisplayPowerOff]
+    );
+}
+
+#[test]
+fn split_clauses_is_utf8_safe_and_case_insensitive() {
+    let parts = split_clauses("İst Äh UND Öh; Grüße, und Tschüss");
+    assert_eq!(parts, vec!["İst Äh", "Öh", "Grüße", "Tschüss"]);
+}

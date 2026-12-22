@@ -3,13 +3,14 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
 use super::{SemanticDecision, CATALOG_DIRECT_FLOOR, CATALOG_TIE_MARGIN};
 use crate::harness::layer2_runtime::ComputeRuntimeManager;
+use crate::harness::layer4_intent::vector_head::{center_and_normalize, VectorHead};
 use crate::harness::{resolve_balonix_root, sha256_hex};
 
 /// Self-contained zero-argument green settings actions verified in
@@ -53,13 +54,21 @@ pub struct CatalogEntryMeta {
 pub struct CatalogVectorIndex {
     pub items: Vec<CatalogItemVector>,
     pub meta: HashMap<String, CatalogEntryMeta>,
+    /// Optional `catalog_mean.f32` mean vector for anisotropy mean-centering in raw cosine mode.
+    pub mean_vec: Option<Vec<f32>>,
 }
 
 struct CachedCatalog {
     source_bin: PathBuf,
-    mtime: SystemTime,
-    catalog_sha256: Option<String>,
-    index: CatalogVectorIndex,
+    bin_mtime: SystemTime,
+    bin_len: u64,
+    catalog_path: Option<PathBuf>,
+    catalog_mtime: Option<SystemTime>,
+    catalog_len: Option<u64>,
+    mean_mtime: Option<SystemTime>,
+    mean_len: Option<u64>,
+    head_sha256: Option<String>,
+    index: Arc<CatalogVectorIndex>,
 }
 
 fn catalog_cache() -> &'static Mutex<Option<CachedCatalog>> {
@@ -104,6 +113,7 @@ struct CatalogFileEntry {
     id: String,
     #[serde(default)]
     zone: String,
+    #[allow(dead_code)]
     #[serde(default)]
     domain: String,
     #[serde(default)]
@@ -171,11 +181,6 @@ fn catalog_entry_texts(entry: &CatalogFileEntry) -> Vec<String> {
         if !t.is_empty() {
             texts.push(t.to_string());
         }
-    }
-    let dom = entry.domain.replace('.', " ");
-    let dom = dom.trim();
-    if !dom.is_empty() {
-        texts.push(dom.to_string());
     }
     for p in &entry.phrases {
         let p = p.trim();
@@ -283,14 +288,69 @@ fn maybe_trigger_catalog_index_rebuild(
         });
 }
 
+fn try_load_mean_vector(dir: &Path, dim: usize) -> Option<(Vec<f32>, SystemTime, u64)> {
+    let mean_path = dir.join("catalog_mean.f32");
+    let meta = fs::metadata(&mean_path).ok()?;
+    let mtime = meta.modified().ok()?;
+    let len = meta.len();
+    let expected_bytes = dim.checked_mul(4)?;
+    if len != expected_bytes as u64 {
+        return None;
+    }
+    let bytes = fs::read(&mean_path).ok()?;
+    if bytes.len() != expected_bytes {
+        return None;
+    }
+    let mut vec = Vec::with_capacity(dim);
+    for &chunk in bytes.as_chunks::<4>().0 {
+        let v = f32::from_le_bytes(chunk);
+        if !v.is_finite() {
+            return None;
+        }
+        vec.push(v);
+    }
+    Some((vec, mtime, len))
+}
+
+fn dir_mean_stamp(dir: &Path) -> (Option<SystemTime>, Option<u64>) {
+    fs::metadata(dir.join("catalog_mean.f32"))
+        .ok()
+        .map(|m| (m.modified().ok(), Some(m.len())))
+        .unwrap_or((None, None))
+}
+
+type LoadedIndexTuple = (
+    PathBuf,
+    SystemTime,
+    u64,
+    Option<SystemTime>,
+    Option<u64>,
+    Vec<CatalogItemVector>,
+    Option<Vec<f32>>,
+);
+
+#[cfg(test)]
 pub(super) fn try_load_index_from_dir(
     dir: &Path,
     expected_catalog_sha256: Option<&str>,
     require_hash_match: bool,
 ) -> Option<(PathBuf, SystemTime, Vec<CatalogItemVector>)> {
+    let (bin_path, mtime, _, _, _, items, _) =
+        try_load_index_from_dir_with_mode(dir, expected_catalog_sha256, require_hash_match, None)?;
+    Some((bin_path, mtime, items))
+}
+
+fn try_load_index_from_dir_with_mode(
+    dir: &Path,
+    expected_catalog_sha256: Option<&str>,
+    require_hash_match: bool,
+    head: Option<&VectorHead>,
+) -> Option<LoadedIndexTuple> {
     let meta_path = dir.join("intent-index.json");
     let bin_path = dir.join("intent-index.f32");
-    let mtime = fs::metadata(&bin_path).ok()?.modified().ok()?;
+    let bin_meta = fs::metadata(&bin_path).ok()?;
+    let mtime = bin_meta.modified().ok()?;
+    let bin_len = bin_meta.len();
 
     let meta_raw = fs::read_to_string(&meta_path).ok()?;
     let meta_file: IndexMetaFile = serde_json::from_str(&meta_raw).ok()?;
@@ -319,55 +379,88 @@ pub(super) fn try_load_index_from_dir(
         }
     }
 
+    let (mean_vec, mean_mtime, mean_len) = if head.is_none() {
+        match try_load_mean_vector(dir, meta_file.dim) {
+            Some((mv, mt, ml)) => (Some(mv), Some(mt), Some(ml)),
+            None => (None, None, None),
+        }
+    } else {
+        let (mt, ml) = dir_mean_stamp(dir);
+        (None, mt, ml)
+    };
+
     let mut items = Vec::with_capacity(meta_file.count);
     for (idx, item) in meta_file.items.into_iter().enumerate() {
         let start = idx * meta_file.dim * 4;
-        let mut vec = Vec::with_capacity(meta_file.dim);
-        let mut norm_sq = 0.0f32;
+        let mut raw_vec = Vec::with_capacity(meta_file.dim);
         for &chunk in bytes[start..start + meta_file.dim * 4].as_chunks::<4>().0 {
-            let val = f32::from_le_bytes(chunk);
-            norm_sq += val * val;
-            vec.push(val);
+            raw_vec.push(f32::from_le_bytes(chunk));
         }
-        let norm = norm_sq.sqrt();
-        if norm > 0.0 {
-            for v in &mut vec {
-                *v /= norm;
-            }
-        }
+        let unit_vec = if let Some(h) = head {
+            h.project(&raw_vec)?
+        } else if let Some(mu) = mean_vec.as_deref() {
+            center_and_normalize(&raw_vec, mu).or_else(|| normalize_unit(&raw_vec))?
+        } else {
+            normalize_unit(&raw_vec)?
+        };
         items.push(CatalogItemVector {
             id: item.id,
-            unit_vec: vec,
+            unit_vec,
         });
     }
 
-    Some((bin_path, mtime, items))
+    Some((
+        bin_path, mtime, bin_len, mean_mtime, mean_len, items, mean_vec,
+    ))
 }
 
-pub(super) fn load_catalog_index(home_dir: &str) -> Option<CatalogVectorIndex> {
+pub(super) fn load_catalog_index_for_head(
+    home_dir: &str,
+    head: Option<&VectorHead>,
+) -> Option<Arc<CatalogVectorIndex>> {
     let catalog_path = resolve_catalog_path(home_dir);
-    let catalog_bytes = catalog_path.as_ref().and_then(|p| fs::read(p).ok());
-    let catalog_sha256 = catalog_bytes.as_deref().map(sha256_hex);
+    let (catalog_mtime, catalog_len) = catalog_path
+        .as_ref()
+        .and_then(|p| fs::metadata(p).ok())
+        .map(|m| (m.modified().ok(), Some(m.len())))
+        .unwrap_or((None, None));
+    let head_sha = head.map(|h| h.weights_sha256.clone());
 
-    let dirs = candidate_index_dirs(home_dir);
-
-    // Fast path: check process cache if the winning bin file's mtime & catalog SHA are unchanged.
+    // Fast path: check mtime+size stamps ONLY — never re-read, re-hash, or clone 1.2 MB.
     if let Ok(guard) = catalog_cache().lock() {
         if let Some(cached) = guard.as_ref() {
-            if cached.catalog_sha256 == catalog_sha256 {
-                if let Ok(meta) = fs::metadata(&cached.source_bin) {
-                    if meta.modified().ok() == Some(cached.mtime) {
-                        return Some(cached.index.clone());
+            if cached.catalog_path == catalog_path
+                && cached.catalog_mtime == catalog_mtime
+                && cached.catalog_len == catalog_len
+                && cached.head_sha256 == head_sha
+            {
+                if let Ok(bin_meta) = fs::metadata(&cached.source_bin) {
+                    let cur_mean = cached
+                        .source_bin
+                        .parent()
+                        .map(dir_mean_stamp)
+                        .unwrap_or((None, None));
+                    if bin_meta.modified().ok() == Some(cached.bin_mtime)
+                        && bin_meta.len() == cached.bin_len
+                        && (head.is_some() || cur_mean == (cached.mean_mtime, cached.mean_len))
+                    {
+                        return Some(Arc::clone(&cached.index));
                     }
                 }
             }
         }
     }
 
+    let catalog_bytes = catalog_path.as_ref().and_then(|p| fs::read(p).ok());
+    let catalog_sha256 = catalog_bytes.as_deref().map(sha256_hex);
+    let dirs = candidate_index_dirs(home_dir);
+
     // Pass 1: strict SHA-256 match against active catalog.json across all distro/user dirs.
     let mut loaded = None;
     for dir in &dirs {
-        if let Some(found) = try_load_index_from_dir(dir, catalog_sha256.as_deref(), true) {
+        if let Some(found) =
+            try_load_index_from_dir_with_mode(dir, catalog_sha256.as_deref(), true, head)
+        {
             loaded = Some((found, true));
             break;
         }
@@ -384,14 +477,17 @@ pub(super) fn load_catalog_index(home_dir: &str) -> Option<CatalogVectorIndex> {
             maybe_trigger_catalog_index_rebuild(home_dir, cat_path, cat_bytes, cat_sha);
         }
         for dir in &dirs {
-            if let Some(found) = try_load_index_from_dir(dir, catalog_sha256.as_deref(), false) {
+            if let Some(found) =
+                try_load_index_from_dir_with_mode(dir, catalog_sha256.as_deref(), false, head)
+            {
                 loaded = Some((found, false));
                 break;
             }
         }
     }
 
-    let ((source_bin, mtime, items), _verified) = loaded?;
+    let ((source_bin, bin_mtime, bin_len, mean_mtime, mean_len, items, mean_vec), _verified) =
+        loaded?;
 
     let mut entry_meta = HashMap::new();
     if let Some(cat_bytes) = catalog_bytes.as_deref() {
@@ -415,16 +511,23 @@ pub(super) fn load_catalog_index(home_dir: &str) -> Option<CatalogVectorIndex> {
         }
     }
 
-    let index = CatalogVectorIndex {
+    let index = Arc::new(CatalogVectorIndex {
         items,
         meta: entry_meta,
-    };
+        mean_vec,
+    });
     if let Ok(mut guard) = catalog_cache().lock() {
         *guard = Some(CachedCatalog {
             source_bin,
-            mtime,
-            catalog_sha256,
-            index: index.clone(),
+            bin_mtime,
+            bin_len,
+            catalog_path,
+            catalog_mtime,
+            catalog_len,
+            mean_mtime,
+            mean_len,
+            head_sha256: head_sha,
+            index: Arc::clone(&index),
         });
     }
     Some(index)
@@ -458,7 +561,26 @@ pub fn match_catalog_vectors(
     query_vec: &[f32],
     index: &CatalogVectorIndex,
 ) -> Option<SemanticDecision> {
-    let q_unit = normalize_unit(query_vec)?;
+    match_catalog_vectors_with_thresholds(
+        query_vec,
+        index,
+        CATALOG_DIRECT_FLOOR,
+        CATALOG_TIE_MARGIN,
+    )
+}
+
+/// Scores a query vector using explicit calibrated thresholds (used by active Vector-Head).
+/// When `index.mean_vec` is present (`catalog_mean.f32`), subtracts `mu` and L2-normalizes query.
+pub fn match_catalog_vectors_with_thresholds(
+    query_vec: &[f32],
+    index: &CatalogVectorIndex,
+    direct_floor: f32,
+    tie_margin: f32,
+) -> Option<SemanticDecision> {
+    let q_unit = match index.mean_vec.as_deref() {
+        Some(mu) if mu.len() == query_vec.len() => center_and_normalize(query_vec, mu)?,
+        _ => normalize_unit(query_vec)?,
+    };
     let mut best_by_id: HashMap<&str, f32> = HashMap::new();
     for item in &index.items {
         if item.unit_vec.len() != q_unit.len() {
@@ -481,7 +603,7 @@ pub fn match_catalog_vectors(
     ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
 
     let (top_id, top_score) = *ranked.first()?;
-    if top_score < CATALOG_DIRECT_FLOOR {
+    if top_score < direct_floor {
         return None;
     }
     if !is_safe_green_catalog_action(top_id, index) {
@@ -497,8 +619,7 @@ pub fn match_catalog_vectors(
     };
 
     if let Some(&(second_id, second_score)) = ranked.get(1) {
-        if (top_score - second_score) < CATALOG_TIE_MARGIN
-            && is_safe_green_catalog_action(second_id, index)
+        if (top_score - second_score) < tie_margin && is_safe_green_catalog_action(second_id, index)
         {
             return Some(SemanticDecision::CatalogAmbiguous {
                 a_id: top_id.to_string(),
@@ -536,13 +657,104 @@ mod tests {
                 ("vpn_toggle".to_string(), meta("red")),
                 ("ai_reindex_now".to_string(), meta("yellow")),
             ]),
+            mean_vec: None,
         };
         assert!(allowlist_entry_is_green("theme_toggle", &index));
-        // Zonen-Prüfung greift auch für Allowlist-Einträge:
         assert!(!allowlist_entry_is_green("notify_test", &index));
-        // vpn_toggle (rot), ai_reindex_now (gelb) und idle_toggle (fehlt) entfernt:
         assert!(!allowlist_entry_is_green("vpn_toggle", &index));
         assert!(!allowlist_entry_is_green("ai_reindex_now", &index));
         assert!(!allowlist_entry_is_green("idle_toggle", &index));
+    }
+
+    #[test]
+    fn catalog_mean_centering_loads_and_centers_query_gracefully() {
+        let tmp = std::env::temp_dir().join(format!("balonix-cat-mean-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        // Two vectors sharing strong common offset [10, 10, 0] -> orthogonal after centering!
+        let v1 = [11.0f32, 10.0, 0.0];
+        let v2 = [10.0f32, 11.0, 0.0];
+        let mean = [10.0f32, 10.0, 0.0];
+        let mut raw_bin = Vec::new();
+        for f in v1.iter().chain(v2.iter()) {
+            raw_bin.extend_from_slice(&f.to_le_bytes());
+        }
+        let mut raw_mean = Vec::new();
+        for f in mean {
+            raw_mean.extend_from_slice(&f.to_le_bytes());
+        }
+        let meta_file = IndexMetaFile {
+            version: 2,
+            dim: 3,
+            count: 2,
+            source: "catalog.json".into(),
+            catalog_sha256: None,
+            bin_sha256: Some(sha256_hex(&raw_bin)),
+            items: vec![
+                IndexItemMeta {
+                    id: "theme_toggle".into(),
+                    text: "a".into(),
+                },
+                IndexItemMeta {
+                    id: "audio_toggle_mute".into(),
+                    text: "b".into(),
+                },
+            ],
+        };
+        fs::write(tmp.join("intent-index.f32"), &raw_bin).unwrap();
+        fs::write(tmp.join("catalog_mean.f32"), &raw_mean).unwrap();
+        fs::write(
+            tmp.join("intent-index.json"),
+            serde_json::to_string(&meta_file).unwrap(),
+        )
+        .unwrap();
+
+        let (_, _, _, _, _, items, loaded_mean) =
+            try_load_index_from_dir_with_mode(&tmp, None, false, None).expect("loads with mean");
+        assert_eq!(loaded_mean, Some(mean.to_vec()));
+        assert!((items[0].unit_vec[0] - 1.0).abs() < 1e-6);
+        assert!((items[1].unit_vec[1] - 1.0).abs() < 1e-6);
+
+        let index = CatalogVectorIndex {
+            items,
+            meta: HashMap::from([
+                ("theme_toggle".into(), meta("green")),
+                ("audio_toggle_mute".into(), meta("green")),
+            ]),
+            mean_vec: loaded_mean,
+        };
+        assert_eq!(
+            match_catalog_vectors(&[11.0, 10.0, 0.0], &index),
+            Some(SemanticDecision::CatalogAction {
+                action_id: "theme_toggle".into(),
+                title: "Test".into(),
+            })
+        );
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn catalog_entry_texts_excludes_domain_boilerplate() {
+        let entry = CatalogFileEntry {
+            id: "display_toggle_nightlight".into(),
+            zone: "green".into(),
+            domain: "display.nightlight".into(),
+            title: CatalogTitle {
+                de: "Nachtlicht umschalten".into(),
+                en: "Toggle Night Light".into(),
+            },
+            phrases: vec!["blaulichtfilter".into()],
+        };
+        let texts = catalog_entry_texts(&entry);
+        assert_eq!(
+            texts,
+            vec![
+                "Nachtlicht umschalten",
+                "Toggle Night Light",
+                "blaulichtfilter"
+            ]
+        );
+        assert!(!texts.iter().any(|t| t == "display nightlight"));
     }
 }

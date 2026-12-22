@@ -6,14 +6,15 @@ use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-fn write_and_ack(stream: &mut UnixStream, cmd: &str) -> bool {
+pub(crate) fn write_and_ack(stream: &mut UnixStream, cmd: &str) -> bool {
     if stream.write_all(cmd.as_bytes()).is_err() {
         return false;
     }
     let _ = stream.set_read_timeout(Some(Duration::from_millis(120)));
     let mut buf = [0u8; 16];
     match stream.read(&mut buf) {
-        Ok(0) => true,
+        // INV-S09: EOF (0 Bytes) bedeutet abgebrochene Verbindung, niemals Erfolg.
+        Ok(0) => false,
         Ok(n) => buf[..n].starts_with(b"OK"),
         Err(_) => false,
     }
@@ -387,52 +388,109 @@ pub(crate) enum BrightnessMode {
     Step(i32),
 }
 
-fn extract_brightness_percentage(text: &str, words: &[&str]) -> Option<u32> {
-    // 1. Prefer explicit percentage tokens (e.g. "10%", "10 %", "20 prozent") so leading
+fn parse_percent_value(raw: &str) -> Option<f64> {
+    let normalized = raw.trim().replace(',', ".");
+    if normalized.is_empty()
+        || !normalized
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == '-')
+    {
+        return None;
+    }
+    let val = normalized.parse::<f64>().ok()?;
+    val.is_finite().then_some(val)
+}
+
+enum ExplicitPercent {
+    Valid(u32),
+    Invalid,
+    Absent,
+}
+
+fn extract_explicit_percentage(text: &str) -> ExplicitPercent {
+    // 1. Prefer explicit percentage tokens (e.g. "10%", "12,5%", "12.5%", "20 prozent") so leading
     //    monitor counts ("2 linken monitore auf 10%") are never mistaken for brightness.
-    for token in text.split_whitespace() {
-        let clean = token.trim_matches(|c: char| !c.is_ascii_digit() && c != '%');
+    let raw_toks: Vec<&str> = text.split_whitespace().collect();
+    for token in &raw_toks {
+        let clean = token.trim_matches(|c: char| {
+            !c.is_ascii_digit() && c != '%' && c != ',' && c != '.' && c != '-'
+        });
         if let Some(num_str) = clean.strip_suffix('%') {
-            if let Ok(n) = num_str.parse::<u32>() {
-                if n <= 100 {
-                    return Some(n);
+            if let Some(val) = parse_percent_value(num_str) {
+                if (0.0..=100.0).contains(&val) {
+                    return ExplicitPercent::Valid(val.round() as u32);
                 }
+                return ExplicitPercent::Invalid;
             }
         }
     }
-    for pair in words.windows(2) {
-        if matches!(pair[1], "prozent" | "percent") {
-            if let Ok(n) = pair[0].parse::<u32>() {
-                if n <= 100 {
-                    return Some(n);
+    for pair in raw_toks.windows(2) {
+        let unit = pair[1].trim_matches(|c: char| !c.is_alphanumeric());
+        if matches!(unit, "prozent" | "percent") {
+            let clean = pair[0]
+                .trim_matches(|c: char| !c.is_ascii_digit() && c != ',' && c != '.' && c != '-');
+            if let Some(val) = parse_percent_value(clean) {
+                if (0.0..=100.0).contains(&val) {
+                    return ExplicitPercent::Valid(val.round() as u32);
                 }
+                return ExplicitPercent::Invalid;
             }
         }
+    }
+    ExplicitPercent::Absent
+}
+
+fn extract_brightness_percentage(text: &str) -> Option<Option<u32>> {
+    match extract_explicit_percentage(text) {
+        ExplicitPercent::Valid(n) => return Some(Some(n)),
+        ExplicitPercent::Invalid => return None,
+        ExplicitPercent::Absent => {}
     }
 
     // 2. Bevorzuge die Zahl direkt nach einem Helligkeits-Cue ("helligkeit 70 für monitor 2"
     //    darf nicht die Monitor-Nummer 2 als Prozentwert nehmen).
-    const CUES: [&str; 5] = ["helligkeit", "brightness", "dimm", "prozent", "percent"];
+    const CUES: [&str; 6] = [
+        "helligkeit",
+        "brightness",
+        "dimm",
+        "prozent",
+        "percent",
+        "set",
+    ];
     let toks: Vec<&str> = text.split_whitespace().collect();
     if let Some(pos) = toks
         .iter()
         .rposition(|t| CUES.iter().any(|c| t.contains(c)))
     {
         for tok in &toks[pos + 1..] {
-            let clean = tok.trim_matches(|c: char| !c.is_ascii_digit());
-            if let Ok(n) = clean.parse::<u32>() {
-                if n <= 100 {
-                    return Some(n);
+            let clean =
+                tok.trim_matches(|c: char| !c.is_ascii_digit() && c != ',' && c != '.' && c != '-');
+            if let Some(val) = parse_percent_value(clean) {
+                if (0.0..=100.0).contains(&val) {
+                    return Some(Some(val.round() as u32));
                 }
+                return None;
             }
         }
     }
 
     // 3. Fallback: last numeric value <= 100 (after target counts/ports).
-    text.split(|c: char| !c.is_ascii_digit())
-        .filter(|t| !t.is_empty())
-        .filter_map(|t| t.parse::<u32>().ok())
-        .rfind(|n| *n <= 100)
+    let last_val = text
+        .split_whitespace()
+        .filter_map(|tok| {
+            let clean =
+                tok.trim_matches(|c: char| !c.is_ascii_digit() && c != ',' && c != '.' && c != '-');
+            parse_percent_value(clean)
+        })
+        .next_back();
+    if let Some(val) = last_val {
+        if val < 0.0 || val > 100.0 {
+            return None;
+        }
+        return Some(Some(val.round() as u32));
+    }
+
+    Some(None)
 }
 
 pub(crate) fn parse_brightness_command(
@@ -466,7 +524,8 @@ pub(crate) fn parse_brightness_command(
     let has_word = |needle: &str| words.contains(&needle);
     let has_part = |part: &str| words.iter().any(|w| w.contains(part));
 
-    let pct = extract_brightness_percentage(&text, &words);
+    // Explizite negative oder >100%-Werte niemals still auf Monitor-Nummern oder Positivwerte biegen.
+    let pct = extract_brightness_percentage(&text)?;
 
     let darker = has_word("down")
         || has_part("dunkler")

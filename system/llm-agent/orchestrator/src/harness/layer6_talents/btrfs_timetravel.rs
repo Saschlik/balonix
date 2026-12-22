@@ -4,11 +4,13 @@
 //! sicheres, nicht-überschreibendes Wiederherstellen einzelner Dateien aus
 //! verifizierten Snapshot-/Backup-Wurzeln.
 
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
-use super::media_tools::non_clobbering_output_path;
+use super::media_tools::open_non_clobbering_file;
 use crate::harness::layer5_safety::{SafetyCage, SafetyZone};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,22 +182,18 @@ pub fn restore_file_from_roots(
         .extension()
         .map(|e| e.to_string_lossy().to_string())
         .unwrap_or_default();
-    let out_candidate = if ext.is_empty() {
-        safe_dst_dir.join(format!("{}_restored", stem))
-    } else {
-        safe_dst_dir.join(format!("{}_restored.{}", stem, ext))
-    };
-    let out_path = if ext.is_empty() {
-        if out_candidate.exists() {
-            safe_dst_dir.join(format!("{}_restored_{}", stem, std::process::id()))
-        } else {
-            out_candidate
-        }
-    } else {
-        non_clobbering_output_path(&out_candidate, &ext)
-    };
-
-    fs::copy(&canon_src, &out_path).map_err(|e| format!("Kopieren fehlgeschlagen: {}", e))?;
+    let restore_stem = format!("{}_restored", stem);
+    let mut src_file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&canon_src)
+        .map_err(|e| format!("Quelldatei konnte nicht sicher geöffnet werden: {e}"))?;
+    let (out_path, mut dst_file) = open_non_clobbering_file(&safe_dst_dir, &restore_stem, &ext)?;
+    if let Err(e) = io::copy(&mut src_file, &mut dst_file).and_then(|_| dst_file.sync_all()) {
+        drop(dst_file);
+        let _ = fs::remove_file(&out_path);
+        return Err(format!("Kopieren fehlgeschlagen: {e}"));
+    }
     Ok(format!(
         "✓ 🕰️ Datei aus Snapshot wiederhergestellt nach **{}** (Bestehendes unverändert).",
         out_path.display()
@@ -314,11 +312,28 @@ mod tests {
 
         assert!(restore_file_from_roots(
             &home,
-            &[snap_root],
+            std::slice::from_ref(&snap_root),
             outside_file.to_string_lossy().as_ref(),
             restore_dir.to_string_lossy().as_ref(),
         )
         .is_err());
+
+        // INV-F03: Dangling Symlink am Zielpfad darf niemals verfolgt oder überschrieben werden.
+        let victim = tmp.join("victim.txt");
+        let dangling = restore_dir.join("entwurf_restored_1.txt");
+        std::os::unix::fs::symlink(&victim, &dangling).unwrap();
+        let second = restore_file_from_roots(
+            &home,
+            &[snap_root],
+            snap_file.to_string_lossy().as_ref(),
+            restore_dir.to_string_lossy().as_ref(),
+        )
+        .unwrap();
+        assert!(second.contains("entwurf_restored_2.txt"), "{second}");
+        assert!(
+            !victim.exists(),
+            "dangling symlink target must never be created"
+        );
 
         let _ = fs::remove_dir_all(&tmp);
     }

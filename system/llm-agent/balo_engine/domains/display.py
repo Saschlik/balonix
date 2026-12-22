@@ -14,6 +14,8 @@ import re
 import glob
 import math
 import json
+import fcntl
+import tempfile
 import subprocess
 from typing import Dict, Any, List, Optional, Tuple
 
@@ -34,10 +36,87 @@ SETTINGS_DIR = next(
 MONITORS_KDL = os.path.join(SETTINGS_DIR, "monitors.kdl")
 MONITORS_NIX = os.path.join(SETTINGS_DIR, "monitors.nix")
 TRANSPARENCY_KDL = os.path.join(REPO_DIR, "configs/niri/source/transparency.kdl")
-PID_FILE = os.path.expanduser("~/.cache/balonix/idle_inhibit.pid")
+PID_FILE = os.environ.get("BALONIX_CAFFEINE_PID_FILE") or os.path.expanduser("~/.cache/balonix/idle_inhibit.pid")
 RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 BRIGHTNESS_SOCKET = os.path.join(RUNTIME_DIR, "balonix_brightness.sock")
 BRIGHTNESS_STATE_FILE = os.path.join(RUNTIME_DIR, "balonix_brightness.json")
+
+
+def _read_proc_starttime(pid: int) -> Optional[str]:
+    """Reads Linux /proc/<pid>/stat field 22 (starttime ticks since boot)."""
+    try:
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8") as fh:
+            raw = fh.read()
+        rparen = raw.rfind(")")
+        if rparen < 0:
+            return None
+        fields = raw[rparen + 1:].split()
+        val = fields[19] if len(fields) > 19 else ""
+        return val if val.isdigit() else None
+    except OSError:
+        return None
+
+
+def _proc_is_systemd_inhibit(pid: int) -> bool:
+    """Checks /proc/<pid>/cmdline argv basenames to confirm systemd-inhibit identity."""
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as fh:
+            raw = fh.read(4096)
+        parts = [p for p in raw.split(b"\0") if p][:4]
+        for tok in parts:
+            base = os.path.basename(tok.decode("utf-8", errors="ignore"))
+            if base in ("systemd-inhibit", ".systemd-inhibit-wrapped"):
+                return True
+        return False
+    except OSError:
+        return False
+
+
+def _read_verified_caffeine_pid(pid_file: str) -> Optional[int]:
+    """Returns PID iff pid_file matches a live systemd-inhibit process (guards PID reuse)."""
+    if not os.path.exists(pid_file):
+        return None
+    try:
+        with open(pid_file, "r", encoding="utf-8") as fh:
+            line = fh.readline().strip()
+        parts = line.split()
+        if not parts or not parts[0].isdigit():
+            return None
+        pid = int(parts[0])
+        expected_start = parts[1] if len(parts) >= 2 else None
+        if expected_start is not None:
+            if not expected_start.isdigit():
+                return None
+            if _read_proc_starttime(pid) != expected_start:
+                return None
+        if not _proc_is_systemd_inhibit(pid):
+            return None
+        os.kill(pid, 0)
+        return pid
+    except (ValueError, OSError):
+        return None
+
+
+def _write_caffeine_pid_file(pid_file: str, pid: int) -> None:
+    """Atomically writes '<pid> <starttime>\\n' with mode 0600."""
+    target_dir = os.path.dirname(os.path.abspath(pid_file))
+    os.makedirs(target_dir, exist_ok=True)
+    starttime = _read_proc_starttime(pid)
+    content = f"{pid} {starttime}\n" if starttime else f"{pid}\n"
+    fd, tmp_path = tempfile.mkstemp(prefix=".idle_inhibit.", dir=target_dir)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, pid_file)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 class DisplayDomain:
@@ -323,15 +402,7 @@ class DisplayDomain:
         except Exception:
             night_light = False
 
-        idle_inhibited = False
-        if os.path.exists(PID_FILE):
-            try:
-                with open(PID_FILE, "r") as f:
-                    pid = int(f.read().strip())
-                os.kill(pid, 0)
-                idle_inhibited = True
-            except (ValueError, OSError):
-                idle_inhibited = False
+        idle_inhibited = _read_verified_caffeine_pid(PID_FILE) is not None
 
         focused_mon = cls.get_focused_monitor()
         brightness_map = cls.get_brightness_state()
@@ -721,23 +792,22 @@ class DisplayDomain:
 
     @classmethod
     def toggle_idle_inhibit(cls) -> Dict[str, Any]:
-        """Toggles systemd-inhibit idle lock (Caffeine mode / Auto-Lock Paused)."""
-        is_inhibited = False
-        pid = 0
-        if os.path.exists(PID_FILE):
+        """Toggles systemd-inhibit idle lock (Caffeine mode / Auto-Lock Paused) with PID-identity checks."""
+        verified_pid = _read_verified_caffeine_pid(PID_FILE)
+        if verified_pid is None and os.path.exists(PID_FILE):
+            # INV-I02: Never SIGTERM a stale or foreign reused PID; just drop the stale file.
             try:
-                with open(PID_FILE, "r") as f:
-                    pid = int(f.read().strip())
-                os.kill(pid, 0)
-                is_inhibited = True
-            except (ValueError, OSError):
-                is_inhibited = False
-
-        if is_inhibited:
-            try:
-                os.kill(pid, 15)
+                os.remove(PID_FILE)
             except OSError:
                 pass
+
+        if verified_pid is not None:
+            # Re-verify identity immediately before sending SIGTERM.
+            if _read_verified_caffeine_pid(PID_FILE) == verified_pid:
+                try:
+                    os.kill(verified_pid, 15)
+                except OSError:
+                    pass
             if os.path.exists(PID_FILE):
                 try:
                     os.remove(PID_FILE)
@@ -746,48 +816,68 @@ class DisplayDomain:
             cls.notify("Ruhezustand aktiv", "Automatisches Sperren & Standby aktiviert")
             return {"success": True, "idle_inhibited": False}
         else:
-            os.makedirs(os.path.dirname(PID_FILE), exist_ok=True)
+            os.makedirs(os.path.dirname(os.path.abspath(PID_FILE)), exist_ok=True)
             proc = subprocess.Popen(
                 ["systemd-inhibit", "--what=idle", "--who=Balonix Engine", "--why=Caffeine Modus", "sleep", "infinity"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            with open(PID_FILE, "w") as f:
-                f.write(str(proc.pid))
-            # Falls der Screen-Off-Timer bereits gefeuert hat: Monitore sofort
-            # wieder anwerfen. Der Idle-Daemon (niri_idle.sh) überspringt seine
-            # Aktionen, solange diese PID-Datei auf einen lebenden Prozess zeigt.
-            subprocess.run(
-                ["niri", "msg", "action", "power-on-monitors"],
-                capture_output=True,
-                timeout=1.5,
-            )
+            _write_caffeine_pid_file(PID_FILE, proc.pid)
+            warning = ""
+            # INV-C03: Do not let a power-on-monitors timeout orphan the inhibitor or fail the toggle.
+            try:
+                subprocess.run(
+                    ["niri", "msg", "action", "power-on-monitors"],
+                    capture_output=True,
+                    timeout=1.5,
+                )
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                warning = f"power-on-monitors fehlgeschlagen: {exc}"
             cls.notify("Caffeine Modus an", "Automatisches Sperren pausiert")
-            return {"success": True, "idle_inhibited": True, "pid": proc.pid}
+            result: Dict[str, Any] = {"success": True, "idle_inhibited": True, "pid": proc.pid}
+            if warning:
+                result["warning"] = warning
+            return result
 
     @classmethod
     def _update_monitor_kdl(cls, port: str, prop: str, value: Any) -> None:
         if not os.path.exists(MONITORS_KDL):
             return
-        with open(MONITORS_KDL, "r") as f:
-            content = f.read()
+        target_dir = os.path.dirname(os.path.abspath(MONITORS_KDL))
+        lock_path = f"{MONITORS_KDL}.lock"
+        # INV-S07: flock + atomic unique temp + fsync + os.replace prevents torn/lost edits.
+        with open(lock_path, "a+", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            with open(MONITORS_KDL, "r", encoding="utf-8") as f:
+                content = f.read()
 
-        val_str = f'"{value}"' if isinstance(value, str) else str(value)
-        block_pattern = rf'(output\s+"{re.escape(port)}"\s*\{{)([^}}]*)(?=\}})'
-        m = re.search(block_pattern, content)
-        if m:
-            prefix, body = m.group(1), m.group(2)
-            prop_pattern = rf'({re.escape(prop)}\s+)[^\n;]+'
-            if re.search(prop_pattern, body):
-                new_body = re.sub(prop_pattern, rf'\g<1>{val_str}', body)
+            val_str = f'"{value}"' if isinstance(value, str) else str(value)
+            block_pattern = rf'(output\s+"{re.escape(port)}"\s*\{{)([^}}]*)(?=\}})'
+            m = re.search(block_pattern, content)
+            if m:
+                prefix, body = m.group(1), m.group(2)
+                prop_pattern = rf'({re.escape(prop)}\s+)[^\n;]+'
+                if re.search(prop_pattern, body):
+                    new_body = re.sub(prop_pattern, rf'\g<1>{val_str}', body)
+                else:
+                    new_body = body.rstrip() + f"\n    {prop} {val_str}\n"
+                new_content = content[:m.start()] + prefix + new_body + content[m.end():]
             else:
-                new_body = body.rstrip() + f"\n    {prop} {val_str}\n"
-            new_content = content[:m.start()] + prefix + new_body + content[m.end():]
-        else:
-            new_content = content.rstrip() + f'\n\noutput "{port}" {{\n    {prop} {val_str}\n}}\n'
+                new_content = content.rstrip() + f'\n\noutput "{port}" {{\n    {prop} {val_str}\n}}\n'
 
-        with open(MONITORS_KDL, "w") as f:
-            f.write(new_content)
+            fd, tmp_path = tempfile.mkstemp(prefix=".monitors.kdl.", dir=target_dir)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as tmp_fh:
+                    tmp_fh.write(new_content)
+                    tmp_fh.flush()
+                    os.fsync(tmp_fh.fileno())
+                os.replace(tmp_path, MONITORS_KDL)
+            except Exception:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                raise
 
     @classmethod
     def apply_studio_preset(cls, preset: str = "design") -> Dict[str, Any]:

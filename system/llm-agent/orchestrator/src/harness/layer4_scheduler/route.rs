@@ -2,8 +2,8 @@
 
 use super::dispatch::execute_by_talent_id;
 use super::helpers::{
-    finalize_response, is_multi_clause_compound, is_multi_talent_compound,
-    parse_arrange_window_apps,
+    finalize_response, is_dictation_or_note_prefix, is_multi_clause_compound,
+    is_multi_talent_compound, parse_arrange_window_apps,
 };
 use super::route_llm::{execute_stage3_llm, Stage3Context};
 use super::route_stage0::try_stage0_reflexes;
@@ -11,12 +11,18 @@ use super::types::{ConceptPlanner, GrammarDagPlanner, HarnessRouteResponse, Tran
 use crate::harness::feedback_memory::FeedbackMemoryStore;
 use crate::harness::layer3_perception::PerceptionEngine;
 use crate::harness::layer5_safety::{CognitiveMode, SafetyCage, ZeroCostUndoManager};
-use crate::harness::layer6_talents::{schedule, spatial, studio, TalentRegistry};
+use crate::harness::layer6_talents::{apps, schedule, spatial, studio, TalentRegistry};
 use crate::harness::layer7_memory::MemoryStore;
 use std::time::Instant;
 
+mod classify;
 mod live_typing;
 mod resume_intent;
+use classify::{
+    can_enter_recipe_stage2, focused_from_niri_windows, is_arrange_windows_intent,
+    is_explicit_search_words, is_flow_protection_intent, is_project_graph_intent,
+    is_question_or_chat_prefix, is_search_where_question, is_spatial_workspace_intent,
+};
 use live_typing::live_typing_response;
 use resume_intent::resume_intent_payload;
 
@@ -75,7 +81,8 @@ pub(super) fn route_and_execute_inner(
         .map(|a| a.app_id.clone())
         .collect();
 
-    let focused = PerceptionEngine::probe_focused_window(&blocked_ids);
+    let open_windows = apps::list_niri_windows();
+    let focused = focused_from_niri_windows(&open_windows, &blocked_ids);
     let focused_app_id = focused.as_ref().map(|f| f.app_id.clone());
     let undo_mgr = ZeroCostUndoManager::new(home_dir);
     let has_undo = !undo_mgr.load_history().is_empty();
@@ -248,46 +255,19 @@ pub(super) fn route_and_execute_inner(
         }
     }
 
-    let is_search_where_question = q_lower.contains("wo ist")
-        || q_lower.contains("wo sind")
-        || q_lower.contains("wo liegt")
-        || q_lower.contains("wo liegen")
-        || q_lower.contains("finde")
-        || q_lower.contains("suche")
-        || q_lower.contains("where is")
-        || q_lower.contains("where are")
-        || q_lower.contains("where did i")
-        || q_lower.contains("search")
-        || q_lower.contains("find ")
-        || q_lower.contains("locate ")
-        || q_lower.contains("show me");
-
-    let mut is_question_or_chat = (!is_search_where_question && q_lower.ends_with('?'))
-        || q_lower.starts_with("warum ")
-        || q_lower.starts_with("wieso ")
-        || q_lower.starts_with("weshalb ")
-        || q_lower.starts_with("wie ")
-        || q_lower.starts_with("erkläre ")
-        || q_lower.starts_with("analysiere ")
-        || q_lower.starts_with("was ist ")
-        || q_lower.starts_with("sag mir ")
-        || q_lower.starts_with("wer bist ")
-        || q_lower.starts_with("why ")
-        || q_lower.starts_with("how ")
-        || q_lower.starts_with("what is ")
-        || q_lower.starts_with("what are ")
-        || q_lower.starts_with("who is ")
-        || q_lower.starts_with("who are ")
-        || q_lower.starts_with("explain ")
-        || q_lower.starts_with("tell me ");
+    let is_search_where_question = is_search_where_question(&q_lower);
+    let mut is_question_or_chat = is_question_or_chat_prefix(&q_lower, is_search_where_question);
+    let is_dictation = is_dictation_or_note_prefix(query);
 
     let is_lexical_question =
         is_question_or_chat || crate::harness::layer4_intent::looks_like_question(&q_lower);
     let has_negation = crate::harness::layer4_intent::contains_negation_polarity(query);
+    let is_conditional_or_refusal =
+        crate::harness::layer4_intent::contains_conditional_or_soft_refusal(query);
     let has_attachment = super::route_semantic::query_has_media_attachment(query);
     let is_readonly_mode = firewall_verdict.cognitive_mode == CognitiveMode::ReadOnlyCognitive;
     let is_scheduled_request =
-        !is_question_or_chat && schedule::has_temporal_schedule_cue(&q_lower);
+        !is_question_or_chat && !is_dictation && schedule::has_temporal_schedule_cue(&q_lower);
 
     // Fast-Path 1: Deterministic lexical chitchat (< 0.5 ms, 0 HTTP calls).
     if !live_typing_only
@@ -330,33 +310,11 @@ pub(super) fn route_and_execute_inner(
     // Only run early if the query is an explicit file search or a single non-reflex token,
     // avoiding 65 ms search overhead on Niri window commands, Studio/Theme reflexes, or declarative packages!
     let word_count = query.split_whitespace().count();
-    let is_explicit_search_words = {
-        let q = q_lower.trim();
-        q.starts_with("ich suche")
-            || q.starts_with("ich finde")
-            || q.starts_with("suche ")
-            || q.starts_with("finde ")
-            || q.starts_with("zeig ")
-            || q.starts_with("zeige ")
-            || q.starts_with("search ")
-            || q.starts_with("find ")
-            || q.starts_with("show me ")
-            || q.starts_with("locate ")
-            || q.contains("wo ist")
-            || q.contains("wo sind")
-            || q.contains("wo liegt")
-            || q.contains("wo liegen")
-            || q.contains("where is")
-            || q.contains("where are")
-            || q.contains("where did i")
-            || q.contains("suche nach")
-            || q.contains("finde meine")
-            || q.contains("finde mein")
-            || q.contains("find my")
-    };
+    let is_explicit_search_words = !is_dictation && is_explicit_search_words(&q_lower);
 
     let mut search_hits_opt: Option<Vec<serde_json::Value>> = if is_explicit_search_words
         || (word_count == 1
+            && !is_dictation
             && !is_question_or_chat
             && !is_studio_reflex
             && !is_spatial_niri
@@ -436,6 +394,8 @@ pub(super) fn route_and_execute_inner(
         .is_empty();
     if !live_typing_only
         && !is_readonly_mode
+        && !is_dictation
+        && !is_conditional_or_refusal
         && !is_lexical_question
         && !has_negation
         && !has_attachment
@@ -531,7 +491,11 @@ pub(super) fn route_and_execute_inner(
         );
     }
 
-    let skip_fast_paths = is_question_or_chat || is_multi_talent || is_scheduled_request;
+    let skip_fast_paths = is_question_or_chat
+        || is_multi_talent
+        || is_scheduled_request
+        || is_dictation
+        || is_conditional_or_refusal;
 
     if !live_typing_only
         && !skip_ambiguity_stages
@@ -556,6 +520,8 @@ pub(super) fn route_and_execute_inner(
 
     if !live_typing_only
         && !is_readonly_mode
+        && !is_dictation
+        && !is_conditional_or_refusal
         && !is_question_or_chat
         && !has_negation
         && !has_attachment
@@ -577,17 +543,7 @@ pub(super) fn route_and_execute_inner(
     }
 
     // Conversational Side-by-Side Window Arrangement (50% left, 50% right)
-    let is_arrange_windows = !is_readonly_mode
-        && (q_lower.contains("links") && q_lower.contains("rechts"))
-        && (q_lower.contains("platzier")
-            || q_lower.contains("arrangier")
-            || q_lower.contains("nebeneinander")
-            || q_lower.contains("pack")
-            || q_lower.contains("stell")
-            || q_lower.contains("öffne")
-            || q_lower.starts_with("arrange "));
-
-    if is_arrange_windows {
+    if !is_readonly_mode && !is_dictation && is_arrange_windows_intent(&q_lower) {
         if let Some((left_app, right_app)) = parse_arrange_window_apps(query) {
             if let Ok(msg) = TalentRegistry::execute_arrange_windows(&left_app, &right_app) {
                 return finalize_response(
@@ -609,19 +565,7 @@ pub(super) fn route_and_execute_inner(
     }
 
     // Multi-Artifact Spatial Spawning in Niri (M3.2)
-    let is_spatial_workspace = !is_readonly_mode
-        && (q_lower.starts_with("spatial_workspace")
-            || q_lower.contains("3 spalten")
-            || q_lower.contains("3-spalten")
-            || q_lower.contains("2 spalten")
-            || (q_lower.contains("layout")
-                && (q_lower.contains("links")
-                    || q_lower.contains("mitte")
-                    || q_lower.contains("rechts")))
-            || (q_lower.contains("arbeitsbereich")
-                && (q_lower.contains("aufteilen") || q_lower.contains("arrangier"))));
-
-    if !skip_fast_paths && is_spatial_workspace {
+    if !is_readonly_mode && !skip_fast_paths && is_spatial_workspace_intent(&q_lower) {
         if let Ok(msg) = TalentRegistry::execute_spatial_workspace(home_dir, query) {
             return finalize_response(
                 t0,
@@ -688,19 +632,7 @@ pub(super) fn route_and_execute_inner(
     }
 
     // Conversational Flow-Protection Intent (M3.3)
-    let is_flow_protection_intent = !is_readonly_mode
-        && (q_lower.contains("schütze meinen workflow")
-            || q_lower.contains("schütze mein workflow")
-            || q_lower.contains("render-schutz")
-            || q_lower.contains("rendersschutz")
-            || q_lower.contains("render schutz")
-            || q_lower.contains("flow-schutz")
-            || q_lower.contains("flow protection")
-            || q_lower.contains("läuft gerade ein render")
-            || q_lower.contains("läuft ein render")
-            || q_lower.contains("rendert gerade"));
-
-    if !skip_fast_paths && is_flow_protection_intent {
+    if !is_readonly_mode && !skip_fast_paths && is_flow_protection_intent(&q_lower) {
         if let Ok(msg) = TalentRegistry::execute_flow_protection(home_dir, query) {
             return finalize_response(
                 t0,
@@ -720,13 +652,7 @@ pub(super) fn route_and_execute_inner(
     }
 
     // Conversational Project-Graph Intent (M3.1)
-    let is_project_graph_intent = !is_readonly_mode
-        && (q_lower.contains("welche dateien gehören zu")
-            || q_lower.contains("verwandte dateien zu")
-            || q_lower.contains("gehört zu projekt")
-            || q_lower.contains("projekt graph"));
-
-    if !skip_fast_paths && is_project_graph_intent {
+    if !is_readonly_mode && !skip_fast_paths && is_project_graph_intent(&q_lower) {
         if let Ok(msg) = TalentRegistry::execute_project_graph(home_dir, query) {
             return finalize_response(
                 t0,
@@ -750,7 +676,9 @@ pub(super) fn route_and_execute_inner(
     // ══════════════════════════════════════════════════════════════════
     let planner = GrammarDagPlanner;
     let dag_steps = planner.decompose_into_dag(query);
-    if !is_readonly_mode && (is_declarative_intent || dag_steps.len() > 1 && is_declarative_intent)
+    if !is_readonly_mode
+        && !is_dictation
+        && (is_declarative_intent || dag_steps.len() > 1 && is_declarative_intent)
     {
         match TalentRegistry::prepare_bundled_declarative_transaction(
             home_dir,
@@ -802,13 +730,13 @@ pub(super) fn route_and_execute_inner(
     // Resolves clear talents, read-only telemetry/doctor queries, safe catalog toggles
     // (`intent-index.f32`), and vector-tie A/B disambiguation before waking Gemma 4.
     let sem_flags = super::route_semantic::SemanticRouteFlags {
-        is_readonly_mode,
+        is_readonly_mode: is_readonly_mode || is_dictation || is_conditional_or_refusal,
         is_question_or_chat: is_question_or_chat || is_lexical_question,
         is_multi_talent,
         is_scheduled_request,
         has_negation,
         skip_ambiguity_stages,
-        has_attachment: super::route_semantic::query_has_media_attachment(query),
+        has_attachment,
     };
     if let Some(resp) = super::route_semantic::try_execute_semantic_stage1(
         t0,
@@ -859,21 +787,27 @@ pub(super) fn route_and_execute_inner(
         }
     }
 
-    let search_hits = search_hits_opt
-        .unwrap_or_else(|| TalentRegistry::execute_perceptual_search(home_dir, query, 12));
-
     // ══════════════════════════════════════════════════════════════════
     // STAGE 2: Datengesteuerte Talent-Rezepte (talents.d, rein deterministisch)
     // ══════════════════════════════════════════════════════════════════
     // Bewusst erst NACH allen kuratierten Talenten: Rezepte sind eine erweiterbare
     // Bibliothek, kein Ersatz für spezifischeres Routing. Nur `green`-Rezepte laufen
-    // ohne Bestätigung; Negation, Verbundaufträge, geplante Aufträge und der
+    // ohne Bestätigung; Negation, Verbundaufträge, geplante Aufträge, Diktat und der
     // Read-Only-Modus bleiben draußen.
-    if !is_multi_talent
-        && !has_negation
-        && !is_scheduled_request
-        && !super::route_stage0::is_conceptual_explanation_question(&q_lower)
-    {
+    if can_enter_recipe_stage2(
+        query,
+        &q_lower,
+        is_readonly_mode,
+        is_multi_talent,
+        is_dictation,
+        has_negation,
+        is_conditional_or_refusal,
+        is_lexical_question,
+        is_question_or_chat,
+        is_scheduled_request,
+        has_attachment,
+        super::route_stage0::is_conceptual_explanation_question(&q_lower),
+    ) {
         use crate::harness::layer6_talents::recipes::{try_execute, RecipeAttempt};
         let message = match try_execute(home_dir, query, is_lexical_question, !is_readonly_mode) {
             RecipeAttempt::NoMatch => None,
@@ -922,8 +856,9 @@ pub(super) fn route_and_execute_inner(
         has_undo,
         focused: focused.as_ref(),
         focused_app_id,
+        open_windows: &open_windows,
         blocked_app_ids: &blocked_ids,
         semantic_signal: semantic_signal.as_ref(),
-        search_hits,
+        search_hits_opt,
     })
 }

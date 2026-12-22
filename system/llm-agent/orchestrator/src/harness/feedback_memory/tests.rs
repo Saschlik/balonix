@@ -163,6 +163,7 @@ fn store_roundtrip_undo_confirm_second_undo_and_clear() {
     let tx = UndoTransaction {
         tx_id: "tx_1".to_string(),
         timestamp_epoch: now_epoch(),
+        epoch_ms: None,
         summary: "Paket »ripgrep« deklarativ installieren".to_string(),
         files: Vec::new(),
     };

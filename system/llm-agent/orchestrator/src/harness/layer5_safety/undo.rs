@@ -1,8 +1,8 @@
 //! Zero-Cost OS `Strg+Z` Undo Manager using Btrfs Copy-on-Write (`cp --reflink=auto`).
 
-use super::{SafetyCage, SafetyZone, UndoFileEntry, UndoTransaction};
+use super::{state_io, SafetyCage, UndoFileEntry, UndoTransaction};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -26,32 +26,18 @@ pub struct ZeroCostUndoManager {
     state_dir: PathBuf,
 }
 
-/// Ziele, die Undo niemals beschreiben darf: außerhalb von `$HOME`, Tresore,
-/// verbotene Zonen und versteckte Persistenz-Pfade (Shell-RC, Autostart, systemd-user,
-/// `.local/bin`, SSH/GPG ...). In `$HOME` sind nur sichtbare Nutzerdateien und die
-/// Balonix-Datenverzeichnisse (`.config/balonix`, `.local/share/balonix`) erlaubt.
-/// Geschlossene Struktur-Regel statt offener Wortliste (ADR-0015).
 fn is_forbidden_undo_target(home_dir: &str, path_str: &str) -> bool {
-    if SafetyCage::classify_path_zone(path_str) == SafetyZone::BlackForbidden
-        || SafetyCage::is_sensitive_user_path(path_str)
-    {
-        return true;
+    SafetyCage::is_forbidden_user_write_target(home_dir, path_str)
+}
+
+fn verify_undo_target_no_symlink(home_dir: &str, target: &Path) -> Result<(), String> {
+    if target.is_symlink() || SafetyCage::has_symlink_ancestor_under(home_dir, target) {
+        return Err(format!(
+            "Sicherheitsverstoß: Undo-Ziel '{}' enthält einen symbolischen Link im Pfad.",
+            target.display()
+        ));
     }
-    let Ok(rel) = Path::new(path_str).strip_prefix(Path::new(home_dir)) else {
-        return true;
-    };
-    let comps: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
-    let Some(first) = comps.first() else {
-        return true;
-    };
-    if !first.starts_with('.') {
-        return false;
-    }
-    let balonix_data = (*first == ".config" && comps.get(1) == Some(&"balonix"))
-        || (*first == ".local"
-            && comps.get(1) == Some(&"share")
-            && comps.get(2) == Some(&"balonix"));
-    !balonix_data
+    Ok(())
 }
 
 impl ZeroCostUndoManager {
@@ -69,56 +55,57 @@ impl ZeroCostUndoManager {
         self.state_dir.join("undo_history.json")
     }
 
-    pub fn load_history(&self) -> Vec<UndoTransaction> {
+    fn lock_file(&self) -> PathBuf {
+        self.state_dir.join("undo_history.lock")
+    }
+
+    fn load_history_unlocked(&self) -> Vec<UndoTransaction> {
         let p = self.history_file();
-        if !p.exists() {
+        if fs::symlink_metadata(&p).is_err() {
             return Vec::new();
         }
-        let Ok(raw) = fs::read_to_string(&p) else {
+        let Ok(raw) = state_io::read_no_follow(&p) else {
             return Vec::new();
         };
         match serde_json::from_str(&raw) {
             Ok(v) => v,
             Err(_) => {
-                // Korruption nicht still überschreiben: sichern und sichtbar melden.
-                let corrupt = p.with_extension("json.corrupt");
-                let _ = fs::rename(&p, &corrupt);
-                eprintln!(
-                    "⚠ Undo-Historie war korrupt und wurde als {} gesichert.",
-                    corrupt.display()
-                );
+                // Korruption nicht still überschreiben: eindeutig sichern und sichtbar melden.
+                state_io::preserve_corrupt_file(&p);
                 Vec::new()
             }
         }
     }
 
-    /// Atomar (tmp + rename) und mit 0600 - ein Absturz darf die Historie nicht abschneiden.
-    fn save_history(&self, history: &[UndoTransaction]) {
-        let Ok(json) = serde_json::to_string_pretty(history) else {
-            return;
-        };
-        let tmp = self
-            .state_dir
-            .join(format!("undo_history.json.tmp.{}", std::process::id()));
-        if fs::write(&tmp, json).is_err() {
-            return;
-        }
-        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-        let _ = fs::rename(&tmp, self.history_file());
+    pub fn load_history(&self) -> Vec<UndoTransaction> {
+        self.load_history_unlocked()
     }
 
-    fn push_transaction(&self, tx: UndoTransaction) {
-        let mut history = self.load_history();
-        history.push(tx);
-        if history.len() > 25 {
-            let drain_count = history.len() - 25;
-            let pruned: Vec<UndoTransaction> = history.drain(0..drain_count).collect();
-            for old_tx in pruned {
-                let old_dir = self.state_dir.join(&old_tx.tx_id);
-                let _ = fs::remove_dir_all(&old_dir);
+    /// Atomar (eindeutiges tmp + fsync + rename) und mit 0600.
+    fn save_history_unlocked(&self, history: &[UndoTransaction]) -> Result<(), String> {
+        let json = serde_json::to_string_pretty(history)
+            .map_err(|e| format!("Undo-Historie serialisieren fehlgeschlagen: {}", e))?;
+        state_io::atomic_write_private(&self.history_file(), json.as_bytes())
+    }
+
+    fn push_transaction(&self, tx: UndoTransaction) -> Result<(), String> {
+        let res = state_io::with_file_lock(&self.lock_file(), || {
+            let mut history = self.load_history_unlocked();
+            history.push(tx);
+            if history.len() > 25 {
+                let drain_count = history.len() - 25;
+                let pruned: Vec<UndoTransaction> = history.drain(0..drain_count).collect();
+                for old_tx in pruned {
+                    let old_dir = self.state_dir.join(&old_tx.tx_id);
+                    let _ = fs::remove_dir_all(&old_dir);
+                }
             }
+            self.save_history_unlocked(&history)
+        });
+        match res {
+            Ok(inner) => inner,
+            Err(e) => Err(e),
         }
-        self.save_history(&history);
     }
 
     /// Record a 0-byte Btrfs CoW reflink snapshot of all files BEFORE applying a bundled transaction.
@@ -127,6 +114,19 @@ impl ZeroCostUndoManager {
         summary: &str,
         target_files: &[PathBuf],
     ) -> Result<UndoTransaction, String> {
+        let home = self.home_dir.to_str().unwrap_or("");
+        // INV-P09: Validate ALL target files BEFORE copying anything into the undo store.
+        for file_path in target_files {
+            let p_str = file_path.to_string_lossy();
+            if is_forbidden_undo_target(home, &p_str) {
+                return Err(format!(
+                    "Snapshot blockiert: '{}' liegt außerhalb des erlaubten Undo-Bereichs.",
+                    file_path.display()
+                ));
+            }
+            verify_undo_target_no_symlink(home, file_path)?;
+        }
+
         let now_millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis())
@@ -134,11 +134,19 @@ impl ZeroCostUndoManager {
         let tx_id = next_tx_id(now_millis);
         let tx_dir = self.state_dir.join(&tx_id);
         fs::create_dir_all(&tx_dir).map_err(|e| e.to_string())?;
+        let _ = fs::set_permissions(&tx_dir, fs::Permissions::from_mode(0o700));
 
         let mut entries = Vec::new();
         for (idx, file_path) in target_files.iter().enumerate() {
-            if !file_path.exists() {
+            let Ok(meta) = fs::symlink_metadata(file_path) else {
                 continue;
+            };
+            if meta.file_type().is_symlink() {
+                let _ = fs::remove_dir_all(&tx_dir);
+                return Err(format!(
+                    "Snapshot blockiert: '{}' ist ein symbolischer Link.",
+                    file_path.display()
+                ));
             }
             let file_name = file_path
                 .file_name()
@@ -150,6 +158,7 @@ impl ZeroCostUndoManager {
                 .args([
                     "--reflink=auto",
                     "-p",
+                    "--",
                     &file_path.to_string_lossy(),
                     &backup_path.to_string_lossy(),
                 ])
@@ -157,10 +166,16 @@ impl ZeroCostUndoManager {
 
             if status.map(|s| !s.success()).unwrap_or(true) {
                 // F-68: a failed backup must NEVER be reported as a restorable snapshot.
-                fs::copy(file_path, &backup_path).map_err(|e| {
-                    format!("Backup von '{}' fehlgeschlagen: {}", file_path.display(), e)
-                })?;
+                if let Err(e) = fs::copy(file_path, &backup_path) {
+                    let _ = fs::remove_dir_all(&tx_dir);
+                    return Err(format!(
+                        "Backup von '{}' fehlgeschlagen: {}",
+                        file_path.display(),
+                        e
+                    ));
+                }
             }
+            let _ = fs::set_permissions(&backup_path, fs::Permissions::from_mode(0o600));
 
             entries.push(UndoFileEntry {
                 original_path: file_path.to_string_lossy().to_string(),
@@ -172,10 +187,14 @@ impl ZeroCostUndoManager {
         let tx = UndoTransaction {
             tx_id,
             timestamp_epoch: (now_millis / 1000) as u64,
+            epoch_ms: Some(now_millis as u64),
             summary: summary.to_string(),
             files: entries,
         };
-        self.push_transaction(tx.clone());
+        if let Err(e) = self.push_transaction(tx.clone()) {
+            let _ = fs::remove_dir_all(&tx_dir);
+            return Err(e);
+        }
         Ok(tx)
     }
 
@@ -189,6 +208,16 @@ impl ZeroCostUndoManager {
         if created.is_empty() {
             return Err("Keine neu angelegten Pfade übergeben.".to_string());
         }
+        let home = self.home_dir.to_str().unwrap_or("");
+        for p in created {
+            if is_forbidden_undo_target(home, &p.to_string_lossy()) {
+                return Err(format!(
+                    "Undo-Markierung blockiert: '{}' liegt außerhalb des erlaubten Undo-Bereichs.",
+                    p.display()
+                ));
+            }
+            verify_undo_target_no_symlink(home, p)?;
+        }
         let now_millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis())
@@ -196,6 +225,7 @@ impl ZeroCostUndoManager {
         let tx = UndoTransaction {
             tx_id: next_tx_id(now_millis),
             timestamp_epoch: (now_millis / 1000) as u64,
+            epoch_ms: Some(now_millis as u64),
             summary: summary.to_string(),
             files: created
                 .iter()
@@ -206,107 +236,154 @@ impl ZeroCostUndoManager {
                 })
                 .collect(),
         };
-        self.push_transaction(tx.clone());
+        self.push_transaction(tx.clone())?;
         Ok(tx)
+    }
+
+    fn restore_single_file(home: &str, orig: &Path, backup: &Path) -> Result<(), String> {
+        // Phase 2 symlink re-verification right before restore (INV-P08).
+        verify_undo_target_no_symlink(home, orig)?;
+        let parent = orig
+            .parent()
+            .ok_or_else(|| format!("Kein Elternverzeichnis für '{}'.", orig.display()))?;
+        let dir_fd = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(parent)
+            .map_err(|e| {
+                format!(
+                    "Zielordner '{}' ist ein Symlink oder nicht lesbar: {}",
+                    parent.display(),
+                    e
+                )
+            })?;
+        let resolved_parent = state_io::resolve_dir_fd_path(&dir_fd).map_err(|e| e.to_string())?;
+        let fname = orig
+            .file_name()
+            .ok_or_else(|| format!("Ungültiger Dateiname: '{}'.", orig.display()))?;
+        let resolved_target = resolved_parent.join(fname);
+        if is_forbidden_undo_target(home, &resolved_target.to_string_lossy()) {
+            return Err(format!(
+                "Undo-Ziel '{}' löst außerhalb des erlaubten Undo-Bereichs auf.",
+                orig.display()
+            ));
+        }
+
+        // Write via unique temp sibling + reflink copy + atomic rename (never follows leaf symlink).
+        let tmp = parent.join(format!(
+            ".undo_restore_{}_{}",
+            std::process::id(),
+            state_io::random_nonce_hex()
+        ));
+        let cp_ok = Command::new("cp")
+            .args([
+                "--reflink=auto",
+                "-p",
+                "--",
+                &backup.to_string_lossy(),
+                &tmp.to_string_lossy(),
+            ])
+            .status()
+            .is_ok_and(|s| s.success());
+        if !cp_ok {
+            if let Err(e) = fs::copy(backup, &tmp) {
+                let _ = fs::remove_file(&tmp);
+                return Err(e.to_string());
+            }
+        }
+        verify_undo_target_no_symlink(home, orig)?;
+        if let Err(e) = fs::rename(&tmp, orig) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e.to_string());
+        }
+        Ok(())
     }
 
     /// OS-wide `Strg+Z`: Restore the most recent transaction atomically in < 2 ms.
     ///
-    /// Zweiphasig und ehrlich: erst ALLE Einträge validieren, dann anwenden.
-    /// Die Transaktion bleibt in der History, solange nicht alles wiederhergestellt ist.
+    /// Zweiphasig, gelockt und ehrlich: erst ALLE Einträge validieren (inkl. Ancestor-Symlinks),
+    /// dann sicher anwenden. Die Transaktion bleibt in der History, bis alles wiederhergestellt ist.
     pub fn undo_last(&self) -> Result<UndoTransaction, String> {
-        let mut history = self.load_history();
-        let last_tx = history
-            .last()
-            .cloned()
-            .ok_or_else(|| "Kein Rückgängig-Punkt auf dem Undo-Stapel vorhanden.".to_string())?;
+        let home = self.home_dir.to_str().unwrap_or("").to_string();
+        state_io::with_file_lock(&self.lock_file(), || {
+            let mut history = self.load_history_unlocked();
+            let last_tx = history.last().cloned().ok_or_else(|| {
+                "Kein Rückgängig-Punkt auf dem Undo-Stapel vorhanden.".to_string()
+            })?;
 
-        // Phase 1: vollständige Validierung - bei einem Fehler wird nichts verändert.
-        for entry in &last_tx.files {
-            let home = self.home_dir.to_str().unwrap_or("");
-            if is_forbidden_undo_target(home, &entry.original_path) {
-                return Err(format!(
-                    "Undo-Ziel '{}' liegt außerhalb des erlaubten Undo-Bereichs und wurde blockiert.",
-                    entry.original_path
-                ));
-            }
-            let orig = Path::new(&entry.original_path);
-            if orig.is_symlink() {
-                return Err(format!(
-                    "Sicherheitsverstoß: Undo-Ziel '{}' ist ein symbolischer Link.",
-                    entry.original_path
-                ));
-            }
-            if entry.created {
-                continue;
-            }
-            let backup = Path::new(&entry.backup_reflink_path);
-            if !backup.starts_with(&self.state_dir) || backup.is_symlink() {
-                return Err(
-                    "Ungültiger Undo-Backup-Pfad außerhalb des geschützten Undo-Speichers."
-                        .to_string(),
-                );
-            }
-            if !backup.exists() {
-                return Err(format!(
-                    "Backup fehlt für '{}' - nichts wiederhergestellt.",
-                    entry.original_path
-                ));
-            }
-        }
-
-        // Phase 2: anwenden und Fehler sammeln statt mittendrin abzubrechen.
-        let mut restored = 0usize;
-        let mut errors: Vec<String> = Vec::new();
-        for entry in &last_tx.files {
-            let orig = Path::new(&entry.original_path);
-            if entry.created {
-                if orig.exists() {
-                    match fs::remove_file(orig) {
-                        Ok(()) => restored += 1,
-                        Err(e) => errors.push(format!("{}: {}", entry.original_path, e)),
-                    }
-                } else {
-                    restored += 1;
+            // Phase 1: vollständige Validierung - bei einem Fehler wird nichts verändert.
+            for entry in &last_tx.files {
+                if is_forbidden_undo_target(&home, &entry.original_path) {
+                    return Err(format!(
+                        "Undo-Ziel '{}' liegt außerhalb des erlaubten Undo-Bereichs und wurde blockiert.",
+                        entry.original_path
+                    ));
                 }
-                continue;
+                let orig = Path::new(&entry.original_path);
+                verify_undo_target_no_symlink(&home, orig)?;
+                if entry.created {
+                    continue;
+                }
+                let backup = Path::new(&entry.backup_reflink_path);
+                if !backup.starts_with(&self.state_dir) || backup.is_symlink() {
+                    return Err(
+                        "Ungültiger Undo-Backup-Pfad außerhalb des geschützten Undo-Speichers."
+                            .to_string(),
+                    );
+                }
+                if !backup.exists() {
+                    return Err(format!(
+                        "Backup fehlt für '{}' - nichts wiederhergestellt.",
+                        entry.original_path
+                    ));
+                }
             }
-            let backup = Path::new(&entry.backup_reflink_path);
-            let status = Command::new("cp")
-                .args([
-                    "--reflink=auto",
-                    "-f",
-                    &entry.backup_reflink_path,
-                    &entry.original_path,
-                ])
-                .status();
-            if status.map(|s| s.success()).unwrap_or(false) {
-                restored += 1;
-            } else {
-                match fs::copy(backup, orig) {
-                    Ok(_) => restored += 1,
+
+            // Phase 2: anwenden und Fehler sammeln statt mittendrin abzubrechen.
+            let mut restored = 0usize;
+            let mut errors: Vec<String> = Vec::new();
+            for entry in &last_tx.files {
+                let orig = Path::new(&entry.original_path);
+                if entry.created {
+                    if let Err(e) = verify_undo_target_no_symlink(&home, orig) {
+                        errors.push(e);
+                        continue;
+                    }
+                    if orig.exists() {
+                        match fs::remove_file(orig) {
+                            Ok(()) => restored += 1,
+                            Err(e) => errors.push(format!("{}: {}", entry.original_path, e)),
+                        }
+                    } else {
+                        restored += 1;
+                    }
+                    continue;
+                }
+                let backup = Path::new(&entry.backup_reflink_path);
+                match Self::restore_single_file(&home, orig, backup) {
+                    Ok(()) => restored += 1,
                     Err(e) => errors.push(format!("{}: {}", entry.original_path, e)),
                 }
             }
-        }
-        if !errors.is_empty() {
-            // History behalten (Retry möglich), Teil-Erfolg ehrlich melden.
-            return Err(format!(
-                "Undo unvollständig ({} von {} wiederhergestellt): {}",
-                restored,
-                last_tx.files.len(),
-                errors.join("; ")
-            ));
-        }
+            if !errors.is_empty() {
+                // History behalten (Retry möglich), Teil-Erfolg ehrlich melden.
+                return Err(format!(
+                    "Undo unvollständig ({} von {} wiederhergestellt): {}",
+                    restored,
+                    last_tx.files.len(),
+                    errors.join("; ")
+                ));
+            }
 
-        history.pop();
-        self.save_history(&history);
+            history.pop();
+            self.save_history_unlocked(&history)?;
 
-        // F-71: Clean up transaction backup directory after successful undo
-        let tx_dir = self.state_dir.join(&last_tx.tx_id);
-        let _ = fs::remove_dir_all(&tx_dir);
+            // F-71: Clean up transaction backup directory after successful undo
+            let tx_dir = self.state_dir.join(&last_tx.tx_id);
+            let _ = fs::remove_dir_all(&tx_dir);
 
-        Ok(last_tx)
+            Ok(last_tx)
+        })?
     }
 }
 
@@ -323,9 +400,24 @@ mod tests {
         fs::write(&target, "alt").unwrap();
 
         let mgr = ZeroCostUndoManager::new(&home.to_string_lossy());
-        let _tx = mgr
-            .create_snapshot("test", std::slice::from_ref(&target))
-            .unwrap();
+        // Seed a legacy/poisoned history entry directly so Phase-1 defense-in-depth is tested
+        // independently of `create_snapshot` now also rejecting forbidden targets (INV-P09).
+        let tx_dir = mgr.state_dir.join("tx_poisoned");
+        fs::create_dir_all(&tx_dir).unwrap();
+        let backup = tx_dir.join("0_.bashrc");
+        fs::write(&backup, "alt").unwrap();
+        let poisoned = vec![UndoTransaction {
+            tx_id: "tx_poisoned".to_string(),
+            timestamp_epoch: 1,
+            epoch_ms: Some(1000),
+            summary: "test".to_string(),
+            files: vec![UndoFileEntry {
+                original_path: target.to_string_lossy().to_string(),
+                backup_reflink_path: backup.to_string_lossy().to_string(),
+                created: false,
+            }],
+        }];
+        mgr.save_history_unlocked(&poisoned).unwrap();
         fs::write(&target, "neu").unwrap();
 
         let err = mgr.undo_last().unwrap_err();
@@ -502,9 +594,17 @@ mod property_tests {
             fs::write(&good_path, "original-good").unwrap();
             fs::write(&bad_path, "original-bad").unwrap();
 
-            let tx = mgr
-                .create_snapshot("mixed", &[good_path.clone(), bad_path.clone()])
-                .unwrap();
+            let tx = mgr.create_snapshot("mixed", std::slice::from_ref(&good_path)).unwrap();
+            let tx_dir = mgr.state_dir.join(&tx.tx_id);
+            let bad_bak = tx_dir.join("1_hidden");
+            fs::write(&bad_bak, "original-bad").unwrap();
+            let mut hist = mgr.load_history_unlocked();
+            hist[0].files.push(UndoFileEntry {
+                original_path: bad_path.to_string_lossy().to_string(),
+                backup_reflink_path: bad_bak.to_string_lossy().to_string(),
+                created: false,
+            });
+            mgr.save_history_unlocked(&hist).unwrap();
             fs::write(&good_path, "changed-good").unwrap();
             fs::write(&bad_path, "changed-bad").unwrap();
 

@@ -327,20 +327,28 @@ impl AsyncIpcServer {
         while self.is_running.load(Ordering::Acquire) {
             match listener.accept().await {
                 Ok((mut stream, _addr)) => {
-                    // SEC-GATE: Validate peer credentials (UID must match current process UID)
-                    if let Ok(ucred) = stream.peer_cred() {
-                        let Some(current_uid) = current_uid() else {
-                            eprintln!("Balo IPC: Unable to determine current UID; rejecting peer");
-                            continue;
-                        };
-                        if ucred.uid() != current_uid {
+                    // SEC-GATE (INV-F04): Fail-closed peer credential validation
+                    let ucred = match stream.peer_cred() {
+                        Ok(cred) => cred,
+                        Err(e) => {
                             eprintln!(
-                                "Balo IPC: Rejecting unauthorized client with UID {} (expected {})",
-                                ucred.uid(),
-                                current_uid
+                                "Balo IPC: Unable to read peer credentials ({}); rejecting peer",
+                                e
                             );
                             continue;
                         }
+                    };
+                    let Some(current_uid) = current_uid() else {
+                        eprintln!("Balo IPC: Unable to determine current UID; rejecting peer");
+                        continue;
+                    };
+                    if ucred.uid() != current_uid {
+                        eprintln!(
+                            "Balo IPC: Rejecting unauthorized client with UID {} (expected {})",
+                            ucred.uid(),
+                            current_uid
+                        );
+                        continue;
                     }
 
                     // F-16 & F-31: Concurrency Cap via Semaphore (max 64 concurrent connections)

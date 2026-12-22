@@ -14,11 +14,11 @@
   ],
   "patterns": [
     {
-      "before": "lauter",
+      "before": "ton lauter",
       "lang": "de"
     },
     {
-      "before": "ton lauter",
+      "before": "lautstärke lauter",
       "lang": "de"
     },
     {
@@ -26,11 +26,11 @@
       "lang": "en"
     },
     {
-      "before": "louder",
+      "before": "turn volume up",
       "lang": "en"
     },
     {
-      "before": "громче",
+      "before": "звук громче",
       "lang": "ru"
     },
     {

@@ -20,10 +20,6 @@ pub(super) fn try_degraded_ab_disambiguation(
         for kw in &t.semantic_keywords {
             let matches_kw = if kw.contains(' ') {
                 q_lower.contains(kw)
-            } else if kw == "bild" {
-                q_lower
-                    .split(|c: char| !c.is_alphanumeric())
-                    .any(|w| w == "bild")
             } else {
                 q_lower
                     .split(|c: char| !c.is_alphanumeric() && c != '-')
@@ -77,6 +73,105 @@ pub(super) fn try_degraded_ab_disambiguation(
     None
 }
 
+/// Closed grammatical class (ADR-0015 R2): bare particles, polarity words, pronouns,
+/// articles, conjunctions, prepositions, and question words must never trigger a package dialog.
+pub(super) fn is_closed_grammatical_token(q_lower: &str) -> bool {
+    matches!(
+        q_lower,
+        "an" | "aus"
+            | "ein"
+            | "ab"
+            | "am"
+            | "im"
+            | "in"
+            | "zu"
+            | "ja"
+            | "nein"
+            | "nie"
+            | "noch"
+            | "nun"
+            | "nur"
+            | "und"
+            | "oder"
+            | "aber"
+            | "denn"
+            | "weil"
+            | "dass"
+            | "der"
+            | "die"
+            | "das"
+            | "den"
+            | "dem"
+            | "des"
+            | "eine"
+            | "einer"
+            | "einen"
+            | "einem"
+            | "ich"
+            | "du"
+            | "er"
+            | "sie"
+            | "es"
+            | "wir"
+            | "ihr"
+            | "mir"
+            | "dir"
+            | "uns"
+            | "wer"
+            | "wie"
+            | "was"
+            | "wo"
+            | "wann"
+            | "warum"
+            | "wieso"
+            | "welche"
+            | "welcher"
+            | "welches"
+            | "on"
+            | "off"
+            | "up"
+            | "down"
+            | "yes"
+            | "no"
+            | "not"
+            | "ok"
+            | "okay"
+            | "hi"
+            | "hey"
+            | "or"
+            | "if"
+            | "so"
+            | "is"
+            | "are"
+            | "be"
+            | "do"
+            | "to"
+            | "at"
+            | "by"
+            | "it"
+            | "me"
+            | "we"
+            | "my"
+            | "the"
+            | "and"
+            | "but"
+            | "for"
+            | "with"
+            | "why"
+            | "how"
+            | "who"
+            | "what"
+            | "where"
+            | "when"
+            | "which"
+            | "stop"
+            | "stopp"
+            | "gut"
+            | "mehr"
+            | "weniger"
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn try_single_word_pkg_disambiguation(
     t0: Instant,
@@ -88,8 +183,15 @@ pub(super) fn try_single_word_pkg_disambiguation(
     search_hits_opt: &mut Option<Vec<serde_json::Value>>,
 ) -> Option<HarnessRouteResponse> {
     let word_count = query.split_whitespace().count();
+    let q_low = query.trim().to_lowercase();
+    let has_alpha = query.chars().any(|c| c.is_ascii_alphabetic());
     let is_possible_pkg_name = word_count == 1
         && !query.contains(' ')
+        && has_alpha
+        && !is_closed_grammatical_token(&q_low)
+        && !crate::harness::layer4_intent::contains_negation_polarity(query)
+        && !crate::harness::layer4_intent::is_chitchat(&q_low)
+        && !crate::harness::layer4_intent::looks_like_question(&q_low)
         && query
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
@@ -134,4 +236,21 @@ pub(super) fn try_single_word_pkg_disambiguation(
         ));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_closed_grammatical_token;
+
+    #[test]
+    fn closed_grammatical_tokens_are_rejected_as_packages() {
+        for tok in [
+            "an", "aus", "ein", "on", "off", "ja", "nein", "wer", "und", "stop",
+        ] {
+            assert!(is_closed_grammatical_token(tok), "should reject {tok}");
+        }
+        for pkg in ["rg", "fd", "jq", "htop", "ripgrep", "vlc"] {
+            assert!(!is_closed_grammatical_token(pkg), "should allow {pkg}");
+        }
+    }
 }

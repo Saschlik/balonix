@@ -610,15 +610,36 @@ def idle_toggle():
         DisplayDomain.toggle_idle_inhibit()
         return
 
-    pid_file = os.path.expanduser("~/.cache/balonix/idle_inhibit.pid")
+    pid_file = os.environ.get("BALONIX_CAFFEINE_PID_FILE") or os.path.expanduser("~/.cache/balonix/idle_inhibit.pid")
     is_inhibited = False
     pid = 0
     if os.path.exists(pid_file):
         try:
-            with open(pid_file, "r") as f:
-                pid = int(f.read().strip())
-            os.kill(pid, 0)
-            is_inhibited = True
+            with open(pid_file, "r", encoding="utf-8") as f:
+                parts = f.readline().strip().split()
+            if parts and parts[0].isdigit():
+                cand = int(parts[0])
+                start_ok = True
+                if len(parts) >= 2:
+                    if not parts[1].isdigit():
+                        start_ok = False
+                    else:
+                        with open(f"/proc/{cand}/stat", "r", encoding="utf-8") as sf:
+                            raw = sf.read()
+                        rp = raw.rfind(")")
+                        fields = raw[rp + 1:].split() if rp >= 0 else []
+                        start_ok = len(fields) > 19 and fields[19] == parts[1]
+                with open(f"/proc/{cand}/cmdline", "rb") as cf:
+                    args = [p for p in cf.read(4096).split(b"\0") if p][:4]
+                cmd_ok = any(
+                    os.path.basename(t.decode("utf-8", errors="ignore"))
+                    in ("systemd-inhibit", ".systemd-inhibit-wrapped")
+                    for t in args
+                )
+                if start_ok and cmd_ok:
+                    os.kill(cand, 0)
+                    pid = cand
+                    is_inhibited = True
         except (ValueError, OSError):
             is_inhibited = False
 
@@ -634,14 +655,29 @@ def idle_toggle():
                 pass
         run_cmd('notify-send -a "Balonix" "Ruhezustand aktiv" "Automatisches Sperren & Standby aktiviert"')
     else:
-        os.makedirs(os.path.dirname(pid_file), exist_ok=True)
+        if os.path.exists(pid_file):
+            try:
+                os.remove(pid_file)
+            except OSError:
+                pass
+        os.makedirs(os.path.dirname(os.path.abspath(pid_file)), exist_ok=True)
         proc = subprocess.Popen(
             ["systemd-inhibit", "--what=idle", "--who=Balonix Radial Menu", "--why=Caffeine Modus", "sleep", "infinity"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL
         )
-        with open(pid_file, "w") as f:
-            f.write(str(proc.pid))
+        starttime = None
+        try:
+            with open(f"/proc/{proc.pid}/stat", "r", encoding="utf-8") as sf:
+                raw = sf.read()
+            rp = raw.rfind(")")
+            fields = raw[rp + 1:].split() if rp >= 0 else []
+            if len(fields) > 19 and fields[19].isdigit():
+                starttime = fields[19]
+        except OSError:
+            pass
+        with open(pid_file, "w", encoding="utf-8") as f:
+            f.write(f"{proc.pid} {starttime}\n" if starttime else f"{proc.pid}\n")
         run_cmd('notify-send -a "Balonix" "Caffeine Modus an" "Automatisches Sperren pausiert"')
 
 

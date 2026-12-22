@@ -15,11 +15,19 @@
 //! Design rule: the router produces a *signal*, Balo (the Rust harness) produces the *decision*. The
 //! router must never mutate system state and must never call the reasoning LLM.
 
+pub mod grammar;
+pub mod vector_head;
+pub use grammar::{
+    chitchat_reply, contains_conditional_or_soft_refusal, contains_negation_polarity, is_chitchat,
+    looks_like_question,
+};
+
 use crate::harness::layer2_runtime::ComputeRuntimeManager;
 use crate::harness::layer6_talents::TalentRegistry;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
+use vector_head::{active_verified_head, load_verified_active_head, VectorHead, VectorHeadMode};
 
 /// Minimum cosine similarity for a talent to be considered relevant.
 ///
@@ -52,6 +60,8 @@ pub enum IntentKind {
     Question,
     /// Social filler: no task, no information need.
     Chitchat,
+    /// Uncertain / rejected by Vector-Head Reject-Gate (`requires = "interpretation"`, ADR-0015 R5).
+    Escalate,
 }
 
 /// Where the signal came from. Never hide this from the caller.
@@ -60,6 +70,8 @@ pub enum IntentKind {
 pub enum IntentSource {
     /// Cosine similarity over real embedding vectors.
     Embedding,
+    /// Projected isotropy space + calibrated Vector-Head pack.
+    VectorHead,
     /// Deterministic fallback when no embedding worker is reachable.
     LexicalFallback,
 }
@@ -83,7 +95,10 @@ pub struct IntentSignal {
 impl IntentSignal {
     /// True when the signal is semantic enough to drive a routing decision.
     pub fn is_semantic(&self) -> bool {
-        self.source == IntentSource::Embedding
+        matches!(
+            self.source,
+            IntentSource::Embedding | IntentSource::VectorHead
+        )
     }
 
     /// Top candidate, if any talent crossed [`TALENT_FLOOR`].
@@ -154,7 +169,14 @@ impl SemanticRouter {
         home_dir: &str,
         query: &str,
     ) -> Option<IntentSignal> {
-        let query_vec = runtime.embed_text(home_dir, query).ok()?;
+        let raw_query_vec = runtime.embed_text(home_dir, query).ok()?;
+        let head_mode = VectorHeadMode::from_env();
+        let active_head = if head_mode == VectorHeadMode::Off {
+            None
+        } else {
+            load_verified_active_head(home_dir, |probe| runtime.embed_text(home_dir, probe).ok())
+        };
+
         // Batch-warm all static kind + talent anchors in one shot on cold cache.
         let talents = TalentRegistry::core_talents();
         let talent_anchors: Vec<String> = talents
@@ -175,14 +197,52 @@ impl SemanticRouter {
         }
         Self::warm_anchor_cache(runtime, home_dir, &all_static);
 
-        let (kind, kind_confidence) = Self::best_kind(&query_vec, runtime, home_dir)?;
-        let candidates = Self::rank_talents(&query_vec, runtime, home_dir);
+        if head_mode == VectorHeadMode::On {
+            if let Some(head) = active_head.as_deref() {
+                if let Some(z) = head.project(&raw_query_vec) {
+                    let (kind, kind_confidence) = head
+                        .classify_kind(&z)
+                        .map(|p| head.apply_reject_gate(p))
+                        .or_else(|| Self::best_kind_projected(&z, runtime, home_dir, Some(head)))?;
+                    let candidates =
+                        Self::rank_talents_projected(&z, runtime, home_dir, Some(head));
+                    return Some(IntentSignal {
+                        kind,
+                        kind_confidence,
+                        candidates,
+                        source: IntentSource::VectorHead,
+                        query_vec: Some(z),
+                    });
+                }
+            }
+        }
+
+        let (kind, kind_confidence) =
+            Self::best_kind_projected(&raw_query_vec, runtime, home_dir, None)?;
+        let candidates = Self::rank_talents_projected(&raw_query_vec, runtime, home_dir, None);
+
+        if head_mode == VectorHeadMode::Shadow {
+            if let Some(head) = active_head.as_deref() {
+                if let Some(z) = head.project(&raw_query_vec) {
+                    if let Some(probs) = head.classify_kind(&z) {
+                        let (hk, hc) = head.apply_reject_gate(probs);
+                        if hk != kind {
+                            eprintln!(
+                                "[vector-head:shadow] divergence raw={:?}({:.3}) head={:?}({:.3}) head_id={}",
+                                kind, kind_confidence, hk, hc, head.head_id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
         Some(IntentSignal {
             kind,
             kind_confidence,
             candidates,
             source: IntentSource::Embedding,
-            query_vec: Some(query_vec),
+            query_vec: Some(raw_query_vec),
         })
     }
 
@@ -229,17 +289,22 @@ impl SemanticRouter {
     }
 
     /// Mean cosine similarity of the query against each kind's anchor set.
-    fn best_kind(
+    fn best_kind_projected(
         query_vec: &[f32],
         runtime: &ComputeRuntimeManager,
         home_dir: &str,
+        head: Option<&VectorHead>,
     ) -> Option<(IntentKind, f32)> {
         let mean_for = |anchors: &[&str]| -> Option<f32> {
             let mut sum = 0.0f32;
             let mut count = 0usize;
             for anchor in anchors {
-                if let Some(vec) = Self::embed_cached(runtime, home_dir, anchor) {
-                    sum += cosine(query_vec, &vec);
+                if let Some(raw_vec) = Self::embed_cached(runtime, home_dir, anchor) {
+                    let cmp_vec = match head {
+                        Some(h) => h.project(&raw_vec)?,
+                        None => raw_vec,
+                    };
+                    sum += cosine(query_vec, &cmp_vec);
                     count += 1;
                 }
             }
@@ -252,22 +317,32 @@ impl SemanticRouter {
         )
     }
 
-    /// Rank all core talents by semantic closeness to the query.
-    fn rank_talents(
+    /// Rank all core talents by semantic closeness to the query (in raw or projected head space).
+    fn rank_talents_projected(
         query_vec: &[f32],
         runtime: &ComputeRuntimeManager,
         home_dir: &str,
+        head: Option<&VectorHead>,
     ) -> Vec<TalentCandidate> {
+        let floor = head
+            .map(|h| h.calibration.metric_ambiguity_floor)
+            .unwrap_or(TALENT_FLOOR);
         let mut out = Vec::new();
         for talent in TalentRegistry::core_talents() {
             let anchor = format!("{} {}", talent.name_de, talent.description);
-            if let Some(vec) = Self::embed_cached(runtime, home_dir, &anchor) {
-                let score = cosine(query_vec, &vec);
-                if score >= TALENT_FLOOR {
-                    out.push(TalentCandidate {
-                        talent_id: talent.id,
-                        score,
-                    });
+            if let Some(raw_vec) = Self::embed_cached(runtime, home_dir, &anchor) {
+                let cmp_opt = match head {
+                    Some(h) => h.project(&raw_vec),
+                    None => Some(raw_vec),
+                };
+                if let Some(cmp_vec) = cmp_opt {
+                    let score = cosine(query_vec, &cmp_vec);
+                    if score >= floor {
+                        out.push(TalentCandidate {
+                            talent_id: talent.id,
+                            score,
+                        });
+                    }
                 }
             }
         }
@@ -358,12 +433,26 @@ impl SemanticRouter {
             }
         }
 
+        let active_head = active_verified_head();
         let mut scored: Vec<(&'static str, f32)> = Vec::with_capacity(anchors.len());
         if let Ok(cache) = embedding_cache().lock() {
             for &(id, text) in anchors {
                 let key = text.trim().to_lowercase();
                 if let Some(vec) = cache.get(&key) {
-                    scored.push((id, cosine(query_vec, vec)));
+                    let score = if vec.len() == query_vec.len() {
+                        cosine(query_vec, vec)
+                    } else if let Some(head) = active_head.as_deref() {
+                        if query_vec.len() == head.proj_dim {
+                            head.project(vec)
+                                .map(|p| cosine(query_vec, &p))
+                                .unwrap_or(0.0)
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    };
+                    scored.push((id, score));
                 }
             }
         }
@@ -533,337 +622,5 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     dot / (norm_a.sqrt() * norm_b.sqrt())
 }
 
-/// Language-agnostic-ish question detection for the degraded path.
-///
-/// Punctuation (`?`) is universal; the prefix list covers DE/EN/RU. This is
-/// deliberately *not* used as the primary signal — it exists so the fallback
-/// does not regress to German-only behaviour.
-pub fn looks_like_question(q_lower: &str) -> bool {
-    let q = q_lower.trim();
-    if q.ends_with('?') {
-        return true;
-    }
-    const PREFIXES: &[&str] = &[
-        // DE
-        "warum ",
-        "wieso ",
-        "weshalb ",
-        "wie ",
-        "was ist ",
-        "was sind ",
-        "wer ist ",
-        "welche ",
-        "welcher ",
-        "welches ",
-        "wo ist ",
-        "wo sind ",
-        "wo liegt ",
-        "kannst du ",
-        "kann man ",
-        "ist es ",
-        // EN
-        "why ",
-        "how ",
-        "what is ",
-        "what are ",
-        "who is ",
-        "who are ",
-        "which ",
-        "where is ",
-        "where are ",
-        "can you ",
-        "is it ",
-        // RU
-        "почему ",
-        "как ",
-        "что такое ",
-        "кто ",
-        "какие ",
-        "какой ",
-        "где ",
-        "можно ли ",
-        "можешь ли ",
-    ];
-    if PREFIXES.iter().any(|p| q.starts_with(p)) {
-        return true;
-    }
-    const POLAR_AUX: &[&str] = &[
-        "ist",
-        "sind",
-        "war",
-        "waren",
-        "hat",
-        "haben",
-        "läuft",
-        "laufen",
-        "gibt",
-        "bleibt",
-        "is",
-        "are",
-        "was",
-        "were",
-        "has",
-        "have",
-        "does",
-        "did",
-        "можно",
-        "есть",
-    ];
-    let mut words = q
-        .split_whitespace()
-        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '\''))
-        .filter(|w| !w.is_empty());
-    if let (Some(first), Some(_second)) = (words.next(), words.next()) {
-        if POLAR_AUX.contains(&first) {
-            return true;
-        }
-    }
-    false
-}
-
-/// Closed grammatical polarity class (ADR-0015 R2): detects negation/prohibition
-/// tokens on word boundaries so negated commands are never auto-executed in Stage 1.
-pub fn contains_negation_polarity(query: &str) -> bool {
-    const POLARITY_TOKENS: &[&str] = &[
-        "nicht", "kein", "keine", "keinen", "keiner", "keines", "keinem", "ohne", "niemals", "nie",
-        "not", "dont", "don't", "never", "without", "no", "не", "нет", "без",
-    ];
-    let tokens: Vec<String> = query
-        .split_whitespace()
-        .map(|raw| {
-            raw.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
-                .to_lowercase()
-        })
-        .collect();
-    // Feste Modus-Eigennamen ("nicht stören", "do not disturb") enthalten das Token
-    // "nicht"/"not" lexikalisch als Teil des Namens, nicht als Satzverneinung.
-    // Nur diese exakten aufeinanderfolgenden Sequenzen überspringen; jedes weitere
-    // Negationswort (z. B. "mach nicht stören nicht an") greift weiterhin als Verneinung.
-    let mut filtered: Vec<&str> = Vec::with_capacity(tokens.len());
-    let mut i = 0;
-    while i < tokens.len() {
-        let t0 = tokens[i].as_str();
-        let t1 = tokens.get(i + 1).map(String::as_str);
-        let t2 = tokens.get(i + 2).map(String::as_str);
-        if t0 == "nicht" && matches!(t1, Some("stören" | "stoeren")) {
-            i += 2;
-            continue;
-        }
-        if t0 == "do" && t1 == Some("not") && t2 == Some("disturb") {
-            i += 3;
-            continue;
-        }
-        filtered.push(t0);
-        i += 1;
-    }
-    if filtered.iter().any(|t| POLARITY_TOKENS.contains(t)) {
-        return true;
-    }
-    // Geschlossene Wendung "lass ... sein" (z. B. "lass den secret scan sein").
-    // Ein bloßes Token "sein" wäre zu breit: "ich will, dass die Lautstärke 50 sein soll".
-    filtered.contains(&"lass") && filtered.contains(&"sein")
-}
-
-pub fn is_chitchat(q_lower: &str) -> bool {
-    const WORDS: &[&str] = &[
-        "danke",
-        "dankeschön",
-        "ok",
-        "okay",
-        "hallo",
-        "hi",
-        "hey",
-        "guten morgen",
-        "moin",
-        "tschüss",
-        "bye",
-        "thanks",
-        "thank you",
-        "hello",
-        "good morning",
-        "good night",
-        "спасибо",
-        "привет",
-        "пока",
-        "доброе утро",
-    ];
-    let trimmed = q_lower.trim_matches(|c: char| !c.is_alphanumeric());
-    WORDS.contains(&trimmed)
-}
-
-/// Deterministic zero-LLM response for pure social greetings/acknowledgements.
-pub fn chitchat_reply(query: &str) -> String {
-    let low = query.trim().to_lowercase();
-    let trimmed = low.trim_matches(|c: char| !c.is_alphanumeric());
-    if trimmed
-        .chars()
-        .any(|c| matches!(c, '\u{0400}'..='\u{04FF}'))
-    {
-        if trimmed == "спасибо" {
-            return "Пожалуйста! Если что-то понадобится — я здесь.".to_string();
-        }
-        return "Привет! Чем помочь с системой или файлами?".to_string();
-    }
-    if matches!(trimmed, "thanks" | "thank you") {
-        return "You're welcome! Let me know anytime you need something.".to_string();
-    }
-    if matches!(trimmed, "hello" | "hi" | "hey" | "good morning") {
-        return "Hey! What can I help you with on BalonixOS?".to_string();
-    }
-    if matches!(trimmed, "bye" | "good night") {
-        return "See you later!".to_string();
-    }
-    if matches!(trimmed, "danke" | "dankeschön") {
-        return "Gern geschehen! Sag jederzeit Bescheid, wenn du etwas brauchst.".to_string();
-    }
-    if matches!(trimmed, "ok" | "okay") {
-        return "Alles klar, ich bin bereit.".to_string();
-    }
-    if matches!(trimmed, "tschüss") {
-        return "Bis gleich!".to_string();
-    }
-    "Hallo! Wobei kann ich dir auf BalonixOS helfen?".to_string()
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cosine_identical_is_one() {
-        let v = vec![1.0, 2.0, 3.0];
-        assert!((cosine(&v, &v) - 1.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn cosine_orthogonal_is_zero() {
-        assert!(cosine(&[1.0, 0.0], &[0.0, 1.0]).abs() < 1e-6);
-    }
-
-    #[test]
-    fn cosine_mismatched_dimensions_is_zero() {
-        assert_eq!(cosine(&[1.0, 2.0], &[1.0]), 0.0);
-    }
-
-    #[test]
-    fn question_detection_is_multilingual() {
-        assert!(looks_like_question("wie mache ich den monitor wärmer?"));
-        assert!(looks_like_question("how do i make the screen warmer"));
-        assert!(looks_like_question("как сделать экран теплее"));
-        assert!(!looks_like_question("mach die monitore wärmer"));
-        assert!(!looks_like_question("сделай экран теплее"));
-    }
-
-    #[test]
-    fn lexical_fallback_classifies_action_and_question() {
-        let action = SemanticRouter::classify_lexical("mach die monitore wärmer");
-        assert_eq!(action.kind, IntentKind::Action);
-        assert_eq!(action.source, IntentSource::LexicalFallback);
-
-        let question = SemanticRouter::classify_lexical("wie mache ich den monitor wärmer?");
-        assert_eq!(question.kind, IntentKind::Question);
-    }
-
-    #[test]
-    fn lexical_fallback_never_claims_confidence() {
-        // A fallback signal must never be able to override the lexical routing logic.
-        let signal = SemanticRouter::classify_lexical("mach die monitore wärmer");
-        assert_eq!(signal.kind_confidence, 0.0);
-        assert!(!signal.is_semantic());
-    }
-
-    #[test]
-    fn chitchat_is_recognised() {
-        assert_eq!(
-            SemanticRouter::classify_lexical("danke").kind,
-            IntentKind::Chitchat
-        );
-        assert_eq!(
-            SemanticRouter::classify_lexical("спасибо").kind,
-            IntentKind::Chitchat
-        );
-    }
-
-    #[test]
-    fn ambiguity_detection_uses_margin() {
-        let signal = IntentSignal {
-            kind: IntentKind::Action,
-            kind_confidence: 0.9,
-            candidates: vec![
-                TalentCandidate {
-                    talent_id: "a".into(),
-                    score: 0.80,
-                },
-                TalentCandidate {
-                    talent_id: "b".into(),
-                    score: 0.78,
-                },
-            ],
-            source: IntentSource::Embedding,
-            query_vec: None,
-        };
-        assert!(signal.is_ambiguous(AMBIGUITY_MARGIN));
-        assert!(!signal.is_ambiguous(0.01));
-    }
-
-    #[test]
-    fn resolve_best_kind_scores_enforces_question_override_margin() {
-        // Clear question well ahead of action retains full confidence
-        let (k1, c1) = resolve_best_kind_scores(Some(0.60), Some(0.76), Some(0.45)).unwrap();
-        assert_eq!(k1, IntentKind::Question);
-        assert!((c1 - 0.76).abs() < 1e-6);
-
-        // Clear action wins cleanly
-        let (k2, c2) = resolve_best_kind_scores(Some(0.75), Some(0.66), Some(0.45)).unwrap();
-        assert_eq!(k2, IntentKind::Action);
-        assert!((c2 - 0.75).abs() < 1e-6);
-
-        // Narrow question-over-action margin (< 0.03) is capped below KIND_OVERRIDE_CONFIDENCE
-        let (k3, c3) = resolve_best_kind_scores(Some(0.71), Some(0.72), Some(0.45)).unwrap();
-        assert_eq!(k3, IntentKind::Question);
-        assert!(c3 < KIND_OVERRIDE_CONFIDENCE);
-
-        // Narrow chitchat win over short command (< 0.10) is also capped below KIND_OVERRIDE_CONFIDENCE
-        let (k4, c4) = resolve_best_kind_scores(Some(0.74), Some(0.71), Some(0.79)).unwrap();
-        assert_eq!(k4, IntentKind::Chitchat);
-        assert!(c4 < KIND_OVERRIDE_CONFIDENCE);
-
-        // Real greeting well ahead of action retains full confidence
-        let (k5, c5) = resolve_best_kind_scores(Some(0.72), Some(0.68), Some(0.90)).unwrap();
-        assert_eq!(k5, IntentKind::Chitchat);
-        assert!((c5 - 0.90).abs() < 1e-6);
-    }
-
-    #[test]
-    fn negation_detects_lass_sein_but_not_plain_sein() {
-        assert!(contains_negation_polarity("lass den secret scan sein"));
-        assert!(!contains_negation_polarity(
-            "ich will, dass die lautstärke 50 sein soll"
-        ));
-        assert!(contains_negation_polarity("mach das licht nicht aus"));
-    }
-
-    #[test]
-    fn negation_ignores_fixed_dnd_mode_names_but_catches_real_negation() {
-        assert!(!contains_negation_polarity("mach nicht stören an"));
-        assert!(!contains_negation_polarity("mach nicht stören aus"));
-        assert!(!contains_negation_polarity("mach do not disturb aus"));
-        assert!(contains_negation_polarity("mach nicht stören nicht an"));
-        assert!(contains_negation_polarity("nicht stören nicht einschalten"));
-        assert!(contains_negation_polarity("kein nicht stören"));
-        assert!(contains_negation_polarity("don't enable do not disturb"));
-        assert!(contains_negation_polarity("störe mich nicht"));
-    }
-
-    #[test]
-    fn looks_like_question_detects_closed_polar_aux() {
-        assert!(looks_like_question("ist das nachtlicht an"));
-        assert!(looks_like_question("läuft der vpn"));
-        assert!(looks_like_question("is bluetooth on"));
-        assert!(looks_like_question("можно включить"));
-        assert!(!looks_like_question("mach das nachtlicht an"));
-        assert!(!looks_like_question("bluetooth an"));
-        assert!(!looks_like_question("stumm"));
-        assert!(!looks_like_question("ist"));
-    }
-}
+mod tests;

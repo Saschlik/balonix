@@ -29,7 +29,7 @@
 
 Most AI tools bolt a slow LLM onto your desktop and make you wait seconds just to dim a monitor — or worse, let a model guess shell commands. **Balo** (`balonixos-orchestrator`, Rust) flips the architecture:
 
-- **1× Vector Pass, `< 20 ms`:** Every prompt runs through `embeddinggemma-2` once directly into typed Rust slots and a zero-dependency Vector-Head loader (`< 0.25 ms` CPU) — handling typos, mixed language, and multi-action commands without warming up a big LLM. *(Measured live idle footprint: `~180 MiB` RAM + `~73 MiB` VRAM GPU context for the embedding server, `~16 MiB` RAM for the Rust daemons; `gemma-4-e2b` stays unloaded at `0 MB` LLM-VRAM.)*
+- **1× Vector Pass, `0 MiB` Idle VRAM:** Every prompt runs through `embeddinggemma-2` once on CPU (`--device none --n-gpu-layers 0`) into typed Rust slots and a zero-dependency Vector-Head loader (`< 0.25 ms` CPU) — handling typos, mixed language, and multi-action commands without warming up a big LLM. *(Measured freshly loaded: `0 MiB` VRAM, `~140 MiB` private / `~506 MiB` RSS for the embedding server + `~16 MiB` RAM for the 4 Rust daemons; `gemma-4-e2b` stays unloaded until needed.)*
 - **No Shell Roulette:** *The LLM proposes; Rust decides.* Optional `gemma-4-e2b` wakes up on demand only for genuine questions and unloads when idle. Every `[ACTION:...]` passes `SafetyCage` and a strict Write-Fence before touching the system.
 - **Local, Verified & Reversible:** **139** cataloged system actions (48 domains: monitors, audio, scenes, apps, timers, files) with post-action checks, undo history, and NixOS rollback generations. **Zero cloud. Zero telemetry.**
 

@@ -273,7 +273,12 @@ start_server() {
     if [[ "${BALONIX_LLAMA_EMBEDDINGS:-0}" == "1" ]]; then
         mode_args+=(--embeddings --pooling "${BALONIX_LLAMA_POOLING:-mean}")
         gpu_layers="${BALONIX_GPU_LAYERS:-0}"
-        gpu_layer_args=(--n-gpu-layers "$gpu_layers")
+        if [[ "$gpu_layers" == "0" ]]; then
+            # Avoid opening an unused Vulkan context (~73 MiB VRAM / dGPU wakeup) on CPU-only embeddings.
+            gpu_layer_args=(--device none --n-gpu-layers 0)
+        else
+            gpu_layer_args=(--n-gpu-layers "$gpu_layers")
+        fi
     else
         # Chip Huyen AI Engineering Ch. 9: Speculative Decoding via Prompt-Lookup (ngram-simple)
         # Bietet 1.5x–2x schnellere Token-Generierung bei Code/JSON ohne Extra-Modell und 0 MB Extra-VRAM!

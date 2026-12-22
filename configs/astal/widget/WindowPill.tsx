@@ -3,7 +3,7 @@ import { Variable, bind } from "astal";
 import { niri } from "../service/niri";
 import GLib from "gi://GLib";
 import { getMonitorMetrics } from "../service/geometry";
-import { barState, createPillShadowWindow, applyPillSize, beginExpandedShadow, endExpandedShadow, attachPillAutoCollapse, AutoCollapseController, wrapInClipStage } from "../service/barState";
+import { barState, createPillShadowWindow, applyPillSize, beginExpandedShadow, endExpandedShadow, attachPillAutoCollapse, AutoCollapseController, wrapInClipStage, revealStagedContent, hideStagedContent } from "../service/barState";
 import { markdownToPango } from "./OmniFormatters";
 import { attachPillInteractionControllers } from "./windowPillControllers";
 import { SpringMorphController, SpringProfileName } from "./SpringMorph";
@@ -70,6 +70,7 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
     let responseLabel: Gtk.Label | null = null;
     let scrolledWindow: Gtk.ScrolledWindow | null = null;
     let outputSectionBox: Gtk.Box | null = null;
+    let omniContentBox: Gtk.Box | null = null;
     const outputStageRevealed = Variable(true);
     let outputRevealPending = false;
     let outputRevealFallbackTimer: number | null = null;
@@ -556,8 +557,8 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
                 containerBox.add_css_class("omni-prompt-pill");
             }
 
-            stack.set_transition_duration(150);
             stack.set_visible_child_name("omni");
+            revealStagedContent(omniContentBox);
             if (win) win.set_keymode(Astal.Keymode.EXCLUSIVE);
             focusPromptEntry();
 
@@ -581,6 +582,7 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
 
             cancelPendingOutputReveal();
             outputSectionBox?.remove_css_class("revealed");
+            hideStagedContent(omniContentBox, true);
 
             niri.restoreFocusIfLost(
                 lastFocusedWindowId,
@@ -598,7 +600,6 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
                 containerBox.remove_css_class("omni-prompt-pill");
                 containerBox.remove_css_class("omni-expanded-card");
                 containerBox.add_css_class("pill");
-                stack.set_transition_duration(120);
                 stack.set_visible_child_name("idle");
             };
 
@@ -808,8 +809,8 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
                 vhomogeneous={false}
                 hhomogeneous={false}
                 interpolate_size={false}
-                transition_type={Gtk.StackTransitionType.CROSSFADE}
-                transition_duration={120}
+                transition_type={Gtk.StackTransitionType.NONE}
+                transition_duration={0}
             >
                 <IdleBar
                     windowState={windowState}
@@ -829,6 +830,8 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
                     setup={(host) => {
                         const omniContent = (
                             <box
+                                setup={(self) => { omniContentBox = self; }}
+                                cssClasses={["pill-content-stage"]}
                                 orientation={Gtk.Orientation.VERTICAL}
                                 spacing={6}
                                 hexpand={true}

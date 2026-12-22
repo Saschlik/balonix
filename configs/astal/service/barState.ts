@@ -245,18 +245,40 @@ export function wrapInClipStage(
     return stage;
 }
 
+const pendingRevealTimers = new WeakMap<Gtk.Widget, number>();
+
+function cancelPendingReveal(widget: Gtk.Widget) {
+    const id = pendingRevealTimers.get(widget);
+    if (id !== undefined) {
+        GLib.source_remove(id);
+        pendingRevealTimers.delete(widget);
+    }
+}
+
 /**
  * Blendet vorgemountete Pill-Inhalte per reiner GPU-Opacity ein (ohne
  * visible-Toggle oder Layout-Pass während des Morphs).
+ * Setzt `.revealed` erst im Default-Idle-Pass nach dem ersten Paint bei
+ * opacity: 0, damit GTK die CSS-Transition nicht überspringt.
  */
 export function revealStagedContent(widget: Gtk.Widget | null | undefined) {
     if (!widget) return;
+    cancelPendingReveal(widget);
     if (!widget.get_visible()) widget.set_visible(true);
-    widget.add_css_class("revealed");
+    if (widget.has_css_class("revealed")) return;
+    const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        pendingRevealTimers.delete(widget);
+        if (widget.get_visible()) {
+            widget.add_css_class("revealed");
+        }
+        return GLib.SOURCE_REMOVE;
+    });
+    pendingRevealTimers.set(widget, id);
 }
 
 export function hideStagedContent(widget: Gtk.Widget | null | undefined, keepVisible = true) {
     if (!widget) return;
+    cancelPendingReveal(widget);
     widget.remove_css_class("revealed");
     if (!keepVisible) {
         widget.set_visible(false);

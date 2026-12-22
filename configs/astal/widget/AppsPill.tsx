@@ -319,6 +319,16 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
         const targetW = next ? metrics.targetExpandedWidth : 36;
         const targetH = next ? metrics.targetExpandedHeight : 36;
 
+        let switchedToIdle = false;
+        const switchToIdle = () => {
+            if (switchedToIdle || gen !== animGeneration || isExpanded.get()) return;
+            switchedToIdle = true;
+            containerBox.remove_css_class("pill-expanded");
+            containerBox.remove_css_class("pill");
+            containerBox.add_css_class("apps-circle-pill");
+            stack.set_visible_child_name("idle");
+        };
+
         if (next) {
             // Remember which window was focused before we take the keyboard.
             lastFocusedWindowId = niri.getFocusedWindowId();
@@ -332,7 +342,6 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
             containerBox.add_css_class("pill-expanded");
             containerBox.remove_css_class("pill");
             containerBox.remove_css_class("apps-circle-pill");
-            stack.set_transition_duration(150);
             stack.set_visible_child_name("drawer");
             if (win) {
                 win.set_keymode(Astal.Keymode.EXCLUSIVE);
@@ -341,11 +350,6 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
         } else {
             hideStagedContent(appsScrolled, true);
             barState.notifyClosed(connector, "apps");
-            containerBox.remove_css_class("pill-expanded");
-            containerBox.remove_css_class("pill");
-            containerBox.add_css_class("apps-circle-pill");
-            stack.set_transition_duration(120);
-            stack.set_visible_child_name("idle");
             if (win) {
                 win.set_keymode(Astal.Keymode.NONE);
             }
@@ -358,10 +362,19 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
             );
         }
 
+        const onProgress = !next
+            ? (p: number, curW: number, curH: number) => {
+                if (!switchedToIdle && (p >= 0.58 || (curW <= 96 && curH <= 96))) {
+                    switchToIdle();
+                }
+            }
+            : undefined;
+
         const onSettled = () => {
             // Ignore stale animations that were superseded by a newer toggle.
             if (gen !== animGeneration) return;
             if (!next) {
+                switchToIdle();
                 endExpandedShadow(
                     win, containerBox,
                     "astal-bar-apps", "astal-bar-expanded-apps",
@@ -408,7 +421,7 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
         };
 
         if (morph) {
-            morph.morphTo(targetW, targetH, next ? "expand" : "close", { onSettled });
+            morph.morphTo(targetW, targetH, next ? "expand" : "close", { onProgress, onSettled });
         } else {
             onSettled();
         }
@@ -488,8 +501,8 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
                 vhomogeneous={false}
                 hhomogeneous={false}
                 interpolate_size={false}
-                transition_type={Gtk.StackTransitionType.CROSSFADE}
-                transition_duration={150}
+                transition_type={Gtk.StackTransitionType.NONE}
+                transition_duration={0}
             >
                 {/* 1. IDLE APPS BUTTON (3x3 Dot Matrix matching Quickshell) */}
                 <box name="idle" valign={Gtk.Align.START} halign={Gtk.Align.END}>
@@ -526,7 +539,14 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
                     overflow={Gtk.Overflow.HIDDEN}
                     setup={(host) => {
                         const drawerContent = (
-                <box cssClasses={["apps-drawer-content"]} orientation={Gtk.Orientation.VERTICAL} spacing={12} hexpand={true} vexpand={true}>
+                <box
+                    setup={(self) => { appsScrolled = self; }}
+                    cssClasses={["apps-drawer-content", "pill-content-stage"]}
+                    orientation={Gtk.Orientation.VERTICAL}
+                    spacing={12}
+                    hexpand={true}
+                    vexpand={true}
+                >
                     {/* Header Row: Title + Count Badge + Close Button */}
                     <box spacing={10} valign={Gtk.Align.CENTER}>
                         <label
@@ -628,9 +648,7 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
 
                     {/* 5-Column Grid with Strict Baseline-Aligned Icons & Labels */}
                     <box
-                        setup={(self) => { appsScrolled = self; }}
                         visible={true}
-                        cssClasses={["pill-content-stage"]}
                         vexpand={true}
                     >
                         <Gtk.ScrolledWindow

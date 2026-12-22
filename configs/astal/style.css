@@ -97,11 +97,12 @@ button {
 /* ── Staged Content Reveal (reine GPU-Opacity ohne Mid-Morph-Layout-Pass) ── */
 .pill-content-stage {
     opacity: 0;
-    transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pill-content-stage.revealed {
     opacity: 1;
+    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clock-expanded {
@@ -122,7 +123,6 @@ button {
 
 .clock-expanded-content {
     padding: 16px;
-    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .apps-drawer-content {

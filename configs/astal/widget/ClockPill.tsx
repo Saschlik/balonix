@@ -323,6 +323,21 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
         const targetW = next ? metrics.targetExpandedWidth : currentIdleWidth;
         const targetH = next ? metrics.targetExpandedHeight : 36;
 
+        let switchedToIdle = false;
+        const switchToIdle = () => {
+            if (switchedToIdle || gen !== expandGeneration || isExpanded.get()) return;
+            switchedToIdle = true;
+            containerBox.remove_css_class("pill-expanded");
+            containerBox.remove_css_class("clock-expanded");
+            containerBox.add_css_class("pill");
+            containerBox.add_css_class("clock-pill");
+            if (notificationService.quiet.get() || notifCount.get() > 0) {
+                containerBox.add_css_class("has-notif");
+            }
+            containerBox.set_cursor_from_name("pointer");
+            mainStack.set_visible_child_name(osd.active.get() ? "osd" : "idle");
+        };
+
         if (next) {
             lastFocusedWindowId = niri.getFocusedWindowId();
             if (!notifListMounted.get()) notifListMounted.set(true);
@@ -339,9 +354,12 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             containerBox.remove_css_class("clock-pill");
             containerBox.remove_css_class("has-notif");
             containerBox.set_cursor_from_name("default");
-            mainStack.set_transition_duration(150);
             mainStack.set_visible_child_name("expanded");
             const defaultTab = notifCount.get() > 0 ? "notifications" : "calendar";
+            if (tabStack) {
+                tabStack.set_transition_type(Gtk.StackTransitionType.NONE);
+                tabStack.set_transition_duration(0);
+            }
             if (currentTab.get() !== defaultTab) {
                 currentTab.set(defaultTab);
             }
@@ -354,16 +372,6 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             hideStagedContent(expandedBodyBox, true);
             barState.notifyClosed(connector, "clock");
             audioMixerState(connector).set(false);
-            containerBox.remove_css_class("pill-expanded");
-            containerBox.remove_css_class("clock-expanded");
-            containerBox.add_css_class("pill");
-            containerBox.add_css_class("clock-pill");
-            if (notificationService.quiet.get() || notifCount.get() > 0) {
-                containerBox.add_css_class("has-notif");
-            }
-            containerBox.set_cursor_from_name("pointer");
-            mainStack.set_transition_duration(120);
-            mainStack.set_visible_child_name(osd.active.get() ? "osd" : "idle");
             if (win) win.set_keymode(Astal.Keymode.NONE);
             niri.restoreFocusIfLost(
                 lastFocusedWindowId,
@@ -372,17 +380,25 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             );
         }
 
+        const onProgress = !next
+            ? (p: number, _curW: number, curH: number) => {
+                if (!switchedToIdle && (p >= 0.58 || curH <= 64)) {
+                    switchToIdle();
+                }
+            }
+            : undefined;
+
         const onSettled = () => {
             if (gen !== expandGeneration) return;
             if (!next) {
                 if (win) win.set_keymode(Astal.Keymode.NONE);
+                switchToIdle();
                 endExpandedShadow(
                     win, containerBox,
                     "astal-bar-clock", "astal-bar-expanded-clock",
                     metrics.pillTopMargin, setClockSideMargin,
                     currentIdleWidth, 36,
                 );
-                mainStack.set_visible_child_name(osd.active.get() ? "osd" : "idle");
                 if (calendarCtrl.isDateSelected()) {
                     calendarCtrl.resetToToday();
                 }
@@ -401,7 +417,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
         };
 
         if (morph) {
-            morph.morphTo(targetW, targetH, next ? "expand" : "close", { onSettled });
+            morph.morphTo(targetW, targetH, next ? "expand" : "close", { onProgress, onSettled });
         } else {
             onSettled();
         }
@@ -476,6 +492,10 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
     });
 
     function selectTab(tab: ClockTab) {
+        if (tabStack) {
+            tabStack.set_transition_type(Gtk.StackTransitionType.CROSSFADE);
+            tabStack.set_transition_duration(160);
+        }
         currentTab.set(tab);
         if (tabStack) tabStack.set_visible_child_name(tab);
     }
@@ -593,8 +613,8 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                 vhomogeneous={false}
                 hhomogeneous={false}
                 interpolate_size={false}
-                transition_type={Gtk.StackTransitionType.CROSSFADE}
-                transition_duration={150}
+                transition_type={Gtk.StackTransitionType.NONE}
+                transition_duration={0}
                 hexpand={true}
                 vexpand={true}
             >
@@ -707,7 +727,14 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                     overflow={Gtk.Overflow.HIDDEN}
                     setup={(host) => {
                         const expandedContent = (
-                            <box cssClasses={["clock-expanded-content"]} orientation={Gtk.Orientation.VERTICAL} spacing={12} hexpand={true} vexpand={true}>
+                            <box
+                                setup={(self) => { expandedBodyBox = self; }}
+                                cssClasses={["clock-expanded-content", "pill-content-stage"]}
+                                orientation={Gtk.Orientation.VERTICAL}
+                                spacing={12}
+                                hexpand={true}
+                                vexpand={true}
+                            >
                                 <ClockHeader
                                     connector={connector}
                                     fullDate={fullDate}
@@ -716,9 +743,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                                 />
 
                                 <box
-                                    setup={(self) => { expandedBodyBox = self; }}
                                     visible={true}
-                                    cssClasses={["pill-content-stage"]}
                                     orientation={Gtk.Orientation.VERTICAL}
                                     spacing={12}
                                     vexpand={true}

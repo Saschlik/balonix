@@ -5,7 +5,7 @@
 <h1 align="center">BalonixOS</h1>
 
 <p align="center">
-  <strong>A borderless, sovereign NixOS desktop controlled by <em>Balo</em> — local intent routing in milliseconds, 0 MB idle VRAM, and always reversible.</strong>
+  <strong>A calm, sovereign NixOS desktop controlled by <em>Balo</em> — local intent routing in milliseconds, 0 MB idle VRAM, and always reversible.</strong>
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@ Most AI tools bolt a slow LLM onto your desktop and make you wait seconds just t
 
 - **Skip the NixOS Day-1 Ritual:** Flakes, `allowUnfree`, `nix-ld`, binary caches, `auto-optimise-store`, scheduled GC, Flatpak/Flathub, PipeWire, and a full Wayland desktop work out of the box.
 - **OS vs. Personal Split:** Updates never overwrite your setup — your apps, keybinds, monitors, and `agenix` secrets live cleanly in your separate `balonix-personal` folder.
-- **Borderless Craft (`border.width: 0`):** Niri scrollable tiling, AGS4/Astal Dynamic Island, Matugen Material 3 colors, GTK4/Libadwaita Settings, and **SpatialWire** 7.1 binaural HRTF audio *(PipeWire-native, low latency, no headtracking)*.
+- **Calm Material 3 Desktop:** Niri scrollable tiling, AGS4/Astal Dynamic Island, Matugen wallpaper colors, GTK4/Libadwaita Settings, and **SpatialWire** 7.1 binaural HRTF audio *(PipeWire-native, low latency, no headtracking)*.
 - **EU-First & Open-Source-Strict:** Core code and assets use open-source or public-domain licenses (`GPL-3.0`, `MPL-2.0`, `MIT`, `LGPL`, `CC0`).
 
 <details>

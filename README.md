@@ -5,15 +5,15 @@
 <h1 align="center">BalonixOS</h1>
 
 <p align="center">
-  <strong>A calm, sovereign NixOS desktop controlled by <em>Balo</em> — local intent routing in milliseconds, 0 MB idle VRAM, and always reversible.</strong>
+  <strong>A calm, sovereign NixOS desktop controlled by <em>Balo</em> — local intent routing in milliseconds, on-demand LLM, and always reversible.</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Early%20Alpha%20(Untested%20ISO)-orange" alt="Status: Early Alpha" />
-  <a href="https://nixos.org"><img src="https://img.shields.io/badge/NixOS-26.11%20Unstable-5277C3?logo=nixos&logoColor=white" alt="NixOS" /></a>
+  <a href="https://nixos.org"><img src="https://img.shields.io/badge/NixOS-Unstable-5277C3?logo=nixos&logoColor=white" alt="NixOS Unstable" /></a>
   <a href="https://github.com/YaLTeR/niri"><img src="https://img.shields.io/badge/WM-Niri-2AA198" alt="Niri" /></a>
   <a href="https://github.com/Aylur/ags"><img src="https://img.shields.io/badge/Shell-AGS4%2FAstal-E5A50A" alt="Shell" /></a>
-  <img src="https://img.shields.io/badge/AI-Local%20%C2%B7%200%20MB%20Idle%20VRAM-2ECC71" alt="Local AI" />
+  <img src="https://img.shields.io/badge/AI-Local%20%C2%B7%20On--Demand%20LLM-2ECC71" alt="Local AI" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License" /></a>
 </p>
 
@@ -29,9 +29,9 @@
 
 Most AI tools bolt a slow LLM onto your desktop and make you wait seconds just to dim a monitor — or worse, let a model guess shell commands. **Balo** (`balonixos-orchestrator`, Rust) flips the architecture:
 
-- **1× Vector Pass, `< 20 ms`, `0 MB` Idle VRAM:** Every prompt runs through `embeddinggemma-2` **once** on CPU directly into typed Rust slots — handling typos, mixed language, and multi-action commands without warming up a big LLM.
-- **No Shell Roulette:** *The LLM proposes; Rust decides.* Optional `gemma-4-e2b` wakes up on demand only for genuine questions and unloads back to 0 MB VRAM. Every `[ACTION:...]` passes `SafetyCage` and a strict Write-Fence before touching the system.
-- **Local, Verified & Reversible:** 138+ cataloged system actions (monitors, audio, scenes, apps, timers, files) with post-action checks, undo history, and NixOS rollback generations. **Zero cloud. Zero telemetry.**
+- **1× Vector Pass, `< 20 ms`:** Every prompt runs through `embeddinggemma-2` once directly into typed Rust slots and a zero-dependency Vector-Head loader (`< 0.25 ms` CPU) — handling typos, mixed language, and multi-action commands without warming up a big LLM. *(Measured live idle footprint: `~180 MiB` RAM + `~73 MiB` VRAM GPU context for the embedding server, `~16 MiB` RAM for the Rust daemons; `gemma-4-e2b` stays unloaded at `0 MB` LLM-VRAM.)*
+- **No Shell Roulette:** *The LLM proposes; Rust decides.* Optional `gemma-4-e2b` wakes up on demand only for genuine questions and unloads when idle. Every `[ACTION:...]` passes `SafetyCage` and a strict Write-Fence before touching the system.
+- **Local, Verified & Reversible:** **139** cataloged system actions (48 domains: monitors, audio, scenes, apps, timers, files) with post-action checks, undo history, and NixOS rollback generations. **Zero cloud. Zero telemetry.**
 
 <p align="center">
   <img src="./assets/gifs/balo_ai_interaction.gif" alt="Balo Live Interaction" width="92%" />

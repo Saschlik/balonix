@@ -387,10 +387,10 @@ in
     };
   };
 
-  # ── Embedding Engine (Stufe 1: Vektor-Routing, CPU-only, 0 MB VRAM) ──
-  # Läuft permanent leichtgewichtig im CPU-RAM (~234 MB, 0 MB VRAM), damit
-  # Niri/PipeWire/MPRIS/Katalog-Vektorbefehle sofort in ~5 ms ohne Gemma 4
-  # ausgeführt werden können.
+  # ── Embedding Engine (Stufe 1: Vektor-Routing, --n-gpu-layers 0) ──────
+  # Läuft permanent leichtgewichtig (~180 MiB RAM + ~73 MiB GPU-Kontext-VRAM
+  # ohne `--device none`, zzgl. ~16 MiB RAM für die Rust-Daemons), damit
+  # Niri/PipeWire/MPRIS/Katalog-Vektorbefehle sofort ohne Gemma 4 laufen.
   systemd.user.services.balonix-embed-server = {
     description = "BalonixOS Embedding Engine (embeddinggemma-2, semantic routing)";
     wantedBy = [ "graphical-session.target" ];

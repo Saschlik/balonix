@@ -1,7 +1,6 @@
 import { Astal, Gtk, Gdk } from "astal/gtk4";
 import { Variable, bind } from "astal";
 import Apps from "gi://AstalApps?version=0.1";
-import Adw from "gi://Adw?version=1";
 import GLib from "gi://GLib";
 import Gio from "gi://Gio";
 import Pango from "gi://Pango";
@@ -10,6 +9,7 @@ import { omniExpandedMonitors } from "./WindowPill";
 import { barState, createPillShadowWindow, applyPillSize, beginExpandedShadow, endExpandedShadow, attachPillAutoCollapse, AutoCollapseController, revealStagedContent, hideStagedContent, wrapInClipStage } from "../service/barState";
 import { niri } from "../service/niri";
 import { soundService } from "../service/sounds";
+import { SpringMorphController } from "./SpringMorph";
 
 const appService = new Apps.Apps();
 const appListVersion = Variable(0);
@@ -209,11 +209,8 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
     // Window that had keyboard focus before the drawer grabbed it, used to
     // restore focus reliably when the drawer closes again.
     let lastFocusedWindowId: number | null = null;
-    let activeAnim: Adw.SpringAnimation | null = null;
+    let morph: SpringMorphController | null = null;
     let animGeneration = 0;
-
-    const springParams = new Adw.SpringParams(0.88, 1.0, 420);
-    const springParamsClose = new Adw.SpringParams(1.0, 1.0, 520);
 
     // GTK's `gtk-entry-select-on-focus` setting is enabled by default, so an
     // entry selects its whole text whenever it regains focus. Re-asserting the
@@ -307,13 +304,9 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
         soundService.play(next ? "pill_open" : "pill_close");
         autoCollapseCtrl?.onToggle(next);
 
-        // Invalidate any in-flight animation so its "done" callback cannot
+        // Invalidate any in-flight animation callbacks so a stale toggle cannot
         // re-assert the exclusive keyboard mode after we already closed.
         const gen = ++animGeneration;
-        if (activeAnim) {
-            activeAnim.skip();
-            activeAnim = null;
-        }
 
         if (next) {
             if (!hasLoadedApps.get()) {
@@ -325,8 +318,6 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
 
         const targetW = next ? metrics.targetExpandedWidth : 36;
         const targetH = next ? metrics.targetExpandedHeight : 36;
-        const startW = containerBox.get_width() || (next ? 36 : metrics.targetExpandedWidth);
-        const startH = containerBox.get_height() || (next ? 36 : metrics.targetExpandedHeight);
 
         if (next) {
             // Remember which window was focused before we take the keyboard.
@@ -341,7 +332,7 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
             containerBox.add_css_class("pill-expanded");
             containerBox.remove_css_class("pill");
             containerBox.remove_css_class("apps-circle-pill");
-            stack.set_transition_duration(200);
+            stack.set_transition_duration(150);
             stack.set_visible_child_name("drawer");
             if (win) {
                 win.set_keymode(Astal.Keymode.EXCLUSIVE);
@@ -353,7 +344,7 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
             containerBox.remove_css_class("pill-expanded");
             containerBox.remove_css_class("pill");
             containerBox.add_css_class("apps-circle-pill");
-            stack.set_transition_duration(140);
+            stack.set_transition_duration(120);
             stack.set_visible_child_name("idle");
             if (win) {
                 win.set_keymode(Astal.Keymode.NONE);
@@ -367,25 +358,9 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
             );
         }
 
-        const animTarget = Adw.CallbackAnimationTarget.new((progress: number) => {
-            const w = Math.max(36, Math.round(startW + (targetW - startW) * progress));
-            const h = Math.max(36, Math.round(startH + (targetH - startH) * progress));
-            applyPillSize(win, containerBox, w, h);
-        });
-
-        const anim = new Adw.SpringAnimation({
-            widget: containerBox,
-            value_from: 0,
-            value_to: 1,
-            spring_params: next ? springParams : springParamsClose,
-            target: animTarget,
-        });
-        activeAnim = anim;
-
-        anim.connect("done", () => {
+        const onSettled = () => {
             // Ignore stale animations that were superseded by a newer toggle.
             if (gen !== animGeneration) return;
-            activeAnim = null;
             if (!next) {
                 endExpandedShadow(
                     win, containerBox,
@@ -430,9 +405,13 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
                     return GLib.SOURCE_REMOVE;
                 });
             }
-        });
+        };
 
-        anim.play();
+        if (morph) {
+            morph.morphTo(targetW, targetH, next ? "expand" : "close", { onSettled });
+        } else {
+            onSettled();
+        }
     }
 
     const connector = gdkmonitor.connector || "";
@@ -492,7 +471,17 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
             heightRequest={36}
             overflow={Gtk.Overflow.HIDDEN}
             valign={Gtk.Align.START}
-            setup={(self) => { containerBox = self; }}
+            setup={(self) => {
+                containerBox = self;
+                morph = new SpringMorphController({
+                    widget: self,
+                    initialW: 36,
+                    initialH: 36,
+                    minW: 36,
+                    minH: 36,
+                    apply: (w, h) => applyPillSize(win, containerBox, w, h),
+                });
+            }}
         >
             <stack
                 setup={(self) => { stack = self; }}
@@ -500,7 +489,7 @@ export function AppsPill(gdkmonitor: Gdk.Monitor) {
                 hhomogeneous={false}
                 interpolate_size={false}
                 transition_type={Gtk.StackTransitionType.CROSSFADE}
-                transition_duration={200}
+                transition_duration={150}
             >
                 {/* 1. IDLE APPS BUTTON (3x3 Dot Matrix matching Quickshell) */}
                 <box name="idle" valign={Gtk.Align.START} halign={Gtk.Align.END}>

@@ -40,7 +40,7 @@ export function NotificationsTab({ notifCount, visibleNotifications }: Notificat
         <stack
             vexpand={true}
             transitionType={Gtk.StackTransitionType.CROSSFADE}
-            transitionDuration={220}
+            transitionDuration={160}
             visibleChildName={bind(notifCount).as((c) => c > 0 ? "list" : "empty")}
         >
             <box
@@ -79,7 +79,7 @@ export function NotificationsTab({ notifCount, visibleNotifications }: Notificat
                                 cardBox?.add_css_class("notif-card-removing");
                                 cardRevealer?.set_reveal_child(false);
                             }
-                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 230, () => {
+                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
                                 notif.dismiss();
                                 return GLib.SOURCE_REMOVE;
                             });
@@ -87,7 +87,7 @@ export function NotificationsTab({ notifCount, visibleNotifications }: Notificat
                         return (
                         <revealer
                             transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN}
-                            transitionDuration={240}
+                            transitionDuration={180}
                             revealChild={!isFresh}
                             setup={(self) => {
                                 cardRevealer = self;

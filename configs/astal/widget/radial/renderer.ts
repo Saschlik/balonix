@@ -23,6 +23,7 @@ export interface RadialDrawState {
     levelAnimT: number;
     levelAnimDir: number;
     hoverAnimT: number;
+    hoverAmounts?: number[];
 }
 
 export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDrawState): void {
@@ -56,15 +57,22 @@ export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDraw
     cr.scale(openScale, openScale);
     cr.translate(-cx, -cy);
 
-    const drawSector = (i: number, isHvr: boolean, isAct: boolean) => {
+    const drawSector = (i: number, isAct: boolean) => {
         const midAngle = (i * sliceAngle) - (Math.PI / 2) + rotOffset;
-        const radialShift = isHvr ? 9 * hoverSpatial : (isAct ? 3 : 0);
+        const hSpatial = state.hoverAmounts
+            ? (state.hoverAmounts[i] ?? 0)
+            : (i === hIdx ? hoverSpatial : 0);
+        const hEffect = clamp01(hSpatial);
+        const radialShift = isAct ? Math.max(3, 9 * hSpatial) : 9 * hSpatial;
         const pcx = cx + Math.cos(midAngle) * radialShift;
         const pcy = cy + Math.sin(midAngle) * radialShift;
 
-        // Shadow NUR für aktive oder gehoverte Elemente (3D-Elevation)
-        if (isHvr || isAct) {
-            const elevation = isHvr ? (1.05 + 0.45 * hoverEffect) : 1.0;
+        // Shadow nur für aktive oder animierte Hover-Elemente (sanfte 3D-Elevation)
+        if (isAct || hEffect > 0.01) {
+            const elevation = isAct
+                ? (1.0 + 0.50 * hEffect)
+                : (0.45 + 1.05 * hEffect);
+            const shadowAlpha = isAct ? sliceAlpha : sliceAlpha * hEffect;
             drawClippedShadow(
                 cr,
                 w,
@@ -72,7 +80,7 @@ export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDraw
                 () => traceBalonixPetal(cr, pcx, pcy, midAngle, innerRadius, outerRadius, count, 0),
                 (expand, dy) => traceBalonixPetal(cr, pcx, pcy + dy, midAngle, innerRadius, outerRadius, count, expand),
                 elevation,
-                sliceAlpha,
+                shadowAlpha,
                 theme.isDark,
             );
         }
@@ -80,21 +88,18 @@ export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDraw
         cr.newPath();
         traceBalonixPetal(cr, pcx, pcy, midAngle, innerRadius, outerRadius, count, 0);
 
-        let fillRgb: RGB;
-        let fillAlpha = sliceAlpha;
-        if (isHvr) {
-            fillRgb = theme.primary;
-            fillAlpha = sliceAlpha;
-        } else if (isAct) {
-            fillRgb = mixRgb(theme.primaryContainer, theme.primary, theme.isDark ? 0.30 : 0.22);
-            fillAlpha = (theme.isDark ? 0.95 : 0.97) * sliceAlpha;
-        } else {
-            const idleBase = theme.isDark ? theme.surfaceHighest : theme.surfaceContainer;
-            const accentTone = (i % 2 === 0) ? theme.primaryContainer : theme.tertiaryContainer;
-            const tintWeight = theme.isDark ? 0.24 : 0.20;
-            fillRgb = mixRgb(idleBase, accentTone, tintWeight);
-            fillAlpha = (theme.isDark ? 0.90 : 0.94) * sliceAlpha;
-        }
+        const idleBase = theme.isDark ? theme.surfaceHighest : theme.surfaceContainer;
+        const accentTone = (i % 2 === 0) ? theme.primaryContainer : theme.tertiaryContainer;
+        const tintWeight = theme.isDark ? 0.24 : 0.20;
+        const baseFill = isAct
+            ? mixRgb(theme.primaryContainer, theme.primary, theme.isDark ? 0.30 : 0.22)
+            : mixRgb(idleBase, accentTone, tintWeight);
+        const baseAlpha = isAct
+            ? (theme.isDark ? 0.95 : 0.97)
+            : (theme.isDark ? 0.90 : 0.94);
+
+        const fillRgb: RGB = mixRgb(baseFill, theme.primary, hEffect);
+        const fillAlpha = (baseAlpha + (1.0 - baseAlpha) * hEffect) * sliceAlpha;
 
         cr.setSourceRGBA(fillRgb.r, fillRgb.g, fillRgb.b, fillAlpha);
         cr.fill();
@@ -104,12 +109,15 @@ export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDraw
         const sx = pcx + Math.cos(midAngle) * midRadius;
         const sy = pcy + Math.sin(midAngle) * midRadius;
 
-        // Farben mit sicherem Kontrast in Light & Dark Mode
-        const activeFg = bestContrastColor(fillRgb, theme.onSurface, theme.onPrimaryContainer);
-        const iconFg = isHvr ? theme.onPrimary : (isAct ? activeFg : theme.primary);
-        const labelFg = isHvr ? theme.onPrimary : (isAct ? activeFg : theme.onSurface);
-        const numFg = isHvr ? theme.onPrimary : (isAct ? activeFg : theme.onSurfaceVariant);
-        const numAlpha = (isHvr || isAct ? 0.62 : 0.50) * sliceAlpha;
+        // Farben mit sicherem Kontrast in Light & Dark Mode (smooth Hover-Überblendung)
+        const activeFg = bestContrastColor(baseFill, theme.onSurface, theme.onPrimaryContainer);
+        const baseIconFg = isAct ? activeFg : theme.primary;
+        const baseLabelFg = isAct ? activeFg : theme.onSurface;
+        const baseNumFg = isAct ? activeFg : theme.onSurfaceVariant;
+        const iconFg = mixRgb(baseIconFg, theme.onPrimary, hEffect);
+        const labelFg = mixRgb(baseLabelFg, theme.onPrimary, hEffect);
+        const numFg = mixRgb(baseNumFg, theme.onPrimary, hEffect);
+        const numAlpha = ((isAct ? 0.62 : 0.50) + (isAct ? 0 : 0.12 * hEffect)) * sliceAlpha;
 
         // 1. Ruhige, typografische Ziffer am inneren Blattfuß (ohne Kreis-Hintergrund)
         const rNum = innerRadius + 12;
@@ -161,7 +169,7 @@ export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDraw
 
         // Symmetrischer Aktiv-Punkt unterhalb des Labels
         if (isAct) {
-            const dotColor = isHvr ? theme.onPrimary : theme.primary;
+            const dotColor = mixRgb(theme.primary, theme.onPrimary, hEffect);
             cr.newPath();
             cr.arc(sx, textTopY + textLog.height + 8, 3.2, 0, 2 * Math.PI);
             cr.setSourceRGBA(dotColor.r, dotColor.g, dotColor.b, 0.95 * sliceAlpha);
@@ -169,26 +177,21 @@ export function drawRadialWheel(cr: any, w: number, h: number, state: RadialDraw
         }
     };
 
-    // ── 3-Pass Z-Elevation Rendering ─────────
+    // ── Z-Elevation Rendering (sanftes Abklingen ohne Z-Pop) ─────────
     const activeFlags = slices.map(item =>
         typeof item.isActive === "function" ? !!item.isActive() : false
     );
+    const getHoverAmount = (i: number) => state.hoverAmounts
+        ? clamp01(state.hoverAmounts[i] ?? 0)
+        : (i === hIdx ? hoverEffect : 0);
 
-    // Pass 0: Inaktive Sektoren (flach, ohne Shadow)
-    for (let i = 0; i < count; i++) {
-        if (i !== hIdx && !activeFlags[i]) {
-            drawSector(i, false, false);
-        }
-    }
-    // Pass 1: Aktive Sektoren (erhöht, mit 3D-Shadow über Pass 0)
-    for (let i = 0; i < count; i++) {
-        if (i !== hIdx && activeFlags[i]) {
-            drawSector(i, false, true);
-        }
-    }
-    // Pass 2: Gehoverter/fokussierter Sektor (höchste Ebene, tiefer Shadow)
-    if (hIdx >= 0 && hIdx < count) {
-        drawSector(hIdx, true, activeFlags[hIdx]);
+    const drawOrder = slices.map((_, i) => i).sort((a, b) => {
+        const scoreA = (a === hIdx ? 10 : 0) + (activeFlags[a] ? 2 : 0) + getHoverAmount(a) * 5;
+        const scoreB = (b === hIdx ? 10 : 0) + (activeFlags[b] ? 2 : 0) + getHoverAmount(b) * 5;
+        return scoreA - scoreB;
+    });
+    for (const i of drawOrder) {
+        drawSector(i, activeFlags[i]);
     }
 
     // ── 2. Center Hub ────────────────────────

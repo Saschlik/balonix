@@ -72,8 +72,8 @@ button {
     border-radius: 18px;
     min-height: 36px;
     padding: 0 10px;
-    transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-                border-radius 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pill:hover {
@@ -90,8 +90,8 @@ button {
     background-color: alpha(@window_bg_color, 0.94);
     border-radius: 18px;
     padding: 0;
-    transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-                border-radius 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ── Staged Content Reveal (reine GPU-Opacity ohne Mid-Morph-Layout-Pass) ── */
@@ -113,7 +113,7 @@ button {
     padding: 0 14px;
     min-height: 36px;
     min-width: 0;
-    transition: opacity 160ms ease;
+    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .has-notif .clock-idle-content {
@@ -122,7 +122,7 @@ button {
 
 .clock-expanded-content {
     padding: 16px;
-    transition: opacity 160ms ease;
+    transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .apps-drawer-content {
@@ -131,7 +131,7 @@ button {
 
 /* ── Clock Pill Notification Banner ── */
 .clock-banner-content {
-    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1);
+    transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
     transform: translate(0, 10px);
     padding: 14px;
 }
@@ -150,7 +150,7 @@ button {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clock-banner-main:hover {
@@ -217,7 +217,7 @@ button {
     font-weight: bold;
     border: none;
     outline: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clock-banner-action:hover {
@@ -235,7 +235,7 @@ button {
     font-size: 13px;
     border: none;
     outline: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clock-banner-close label {
@@ -296,7 +296,7 @@ button {
     font-weight: 700;
     color: @fg_dim;
     border-radius: 9999px;   /* der Button IST der Kreis */
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nav-pill .nav-zone:hover {
@@ -321,7 +321,7 @@ button {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 100ms ease, color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1), color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .close-circle-btn label {
@@ -350,7 +350,7 @@ button {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .omni-send-btn label {
@@ -383,7 +383,7 @@ button {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mic-circle-btn label {
@@ -442,7 +442,7 @@ button {
     padding: 0;
     margin: 0;
     background-color: transparent;
-    transition: background-color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tray-item-btn:hover {
@@ -471,7 +471,7 @@ popover modelbutton {
     color: @popover_fg_color;
     font-size: 12px;
     font-weight: 500;
-    transition: background-color 120ms ease;
+    transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 popover modelbutton:hover {
@@ -506,7 +506,7 @@ popover separator {
 
 .pill.clock-pill {
     padding: 0;
-    transition: background-color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pill.clock-pill.has-notif {
@@ -618,7 +618,7 @@ popover separator {
     margin: 0;
     border: none;
     outline: none;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1), color 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-ctrl label {
@@ -668,7 +668,7 @@ popover separator {
     min-width: 36px;
     min-height: 36px;
     padding: 0;
-    transition: background-color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .apps-circle-pill:hover {
@@ -697,7 +697,7 @@ popover separator {
     min-height: 3.5px;
     border-radius: 1.75px;
     background-color: @fg_color;
-    transition: background-color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .apps-btn:hover .app-grid-dot {
@@ -727,7 +727,7 @@ popover separator {
     border-radius: 18px;
     min-height: 36px;
     padding: 0 12px;
-    transition: background-color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .search-bar-box:focus-within {
@@ -774,7 +774,7 @@ popover separator {
     outline: none;
     box-shadow: none;
     background-color: transparent;
-    transition: background-color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .balonix-logo-btn:hover {
@@ -839,7 +839,7 @@ popover separator {
     border-radius: 14px;
     padding: 6px 4px;
     min-height: 84px;
-    transition: background-color 120ms ease;
+    transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .app-grid-card:hover {
@@ -883,7 +883,7 @@ popover separator {
     min-height: 30px;
     font-size: 12px;
     font-weight: 500;
-    transition: background-color 100ms ease, color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1), color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tab-icon {
@@ -935,7 +935,7 @@ popover separator {
     padding: 3px 10px;
     font-size: 10px;
     font-weight: bold;
-    transition: background-color 100ms ease, color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1), color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .calendar-today-btn:hover {
@@ -955,7 +955,7 @@ popover separator {
     background-color: alpha(shade(@window_bg_color, 1.3), 0.7);
     border-radius: 8px;
     padding: 6px 10px;
-    transition: background-color 100ms ease;
+    transition: background-color 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .event-card:hover {
@@ -1027,7 +1027,7 @@ popover separator {
     font-size: 10px;
     font-weight: bold;
     color: @fg_color;
-    transition: background-color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .clear-all-btn:hover {
@@ -1096,7 +1096,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .user-prompt-edit-btn:hover {
@@ -1142,7 +1142,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .omni-copy-chip:hover {
@@ -1337,7 +1337,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms ease;
+    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .artifact-folder-pill:hover {
@@ -1355,7 +1355,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms ease;
+    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .artifact-open-pill:hover {
@@ -1438,7 +1438,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tx-btn-secondary:hover {
@@ -1456,7 +1456,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tx-btn-primary:hover {
@@ -1474,7 +1474,7 @@ popover separator {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tx-undo-btn:hover {
@@ -1624,7 +1624,7 @@ scale.balonix-slider slider {
     background-color: @fg_color;
     box-shadow: none;
     margin: -4px 0;
-    transition: background-color 160ms ease;
+    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 scale.balonix-slider slider:hover {
@@ -1649,7 +1649,7 @@ scrolledwindow > scrollbar slider {
     min-width: 4px;
     min-height: 28px;
     border: none;
-    transition: background-color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 scrolledwindow > scrollbar slider:hover {
@@ -1674,8 +1674,8 @@ scrolledwindow {
     outline: none;
     opacity: 1;
     transform: translateX(0);
-    transition: background-color 140ms ease,
-                box-shadow 140ms ease,
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
                 opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
                 transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1756,7 +1756,7 @@ scrolledwindow {
     color: @fg_dim;
     border: none;
     outline: none;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 120ms cubic-bezier(0.16, 1, 0.3, 1), color 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .notif-close-btn:hover {
@@ -1797,7 +1797,7 @@ scrolledwindow {
     color: @accent;
     border: none;
     outline: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .notif-action-btn:hover {
@@ -1902,7 +1902,7 @@ scrolledwindow {
     border: none;
     outline: none;
     color: @fg_dim;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .media-player-pill:hover {
@@ -1941,7 +1941,7 @@ scrolledwindow {
     outline: none;
     color: @fg_color;
     font-size: 13px;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .media-control-btn:hover {
@@ -1964,7 +1964,7 @@ scrolledwindow {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .media-play-btn:hover {
@@ -2029,7 +2029,7 @@ scrolledwindow {
     color: @fg_dim;
     border: none;
     outline: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .privacy-settings-link:hover {
@@ -2085,7 +2085,7 @@ scrolledwindow {
     color: @fg_color;
     border: none;
     outline: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .privacy-action-btn:hover {
@@ -2121,7 +2121,7 @@ scrolledwindow {
     background-color: transparent;
     border-radius: 10px;
     padding: 4px 4px 4px 8px;
-    transition: background-color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .privacy-app-row:hover {
@@ -2149,7 +2149,7 @@ scrolledwindow {
     color: @fg_dim;
     border: none;
     outline: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .privacy-kill-btn:hover {
@@ -2177,7 +2177,7 @@ scrolledwindow {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .header-dnd-btn label {
@@ -2226,7 +2226,7 @@ scrolledwindow {
     outline: none;
     box-shadow: none;
     font-size: 13px;
-    transition: background-color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .header-audio-btn:hover {
@@ -2281,7 +2281,7 @@ popover.audio-mixer-popover contents {
     outline: none;
     color: @fg_dim;
     font-size: 13px;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mixer-settings-btn:hover {
@@ -2304,7 +2304,7 @@ popover.audio-mixer-popover contents {
     outline: none;
     color: @fg_dim;
     font-size: 14px;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .vol-step-btn:hover {
@@ -2347,7 +2347,7 @@ scale.custom-volume-slider slider {
     background-color: @fg_color;
     box-shadow: none;
     margin: -3px 0;
-    transition: background-color 160ms ease;
+    transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 scale.custom-volume-slider slider:hover {
@@ -2391,7 +2391,7 @@ scale.custom-volume-slider.muted slider {
     outline: none;
     font-size: 10px;
     color: @fg_dim;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mixer-device-pill:hover {
@@ -2420,7 +2420,7 @@ scale.custom-volume-slider.muted slider {
     padding: 8px 10px;
     border: none;
     outline: none;
-    transition: background-color 180ms ease;
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .stream-mixer-row:hover {
@@ -2457,7 +2457,7 @@ scale.custom-volume-slider.muted slider {
     outline: none;
     color: @fg_dim;
     font-size: 11px;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .stream-mute-btn:hover {
@@ -2492,7 +2492,7 @@ scale.custom-volume-slider.muted slider {
     color: @fg_dim;
     font-size: 11px;
     font-weight: 500;
-    transition: background-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mixer-footer-btn:hover {
@@ -2559,7 +2559,7 @@ scale.custom-volume-slider.muted slider {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pill.timer-pill:hover {
@@ -2624,7 +2624,7 @@ scale.custom-volume-slider.muted slider {
     border: none;
     outline: none;
     box-shadow: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .header-clock-app-btn:hover {

@@ -556,6 +556,7 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
                 containerBox.add_css_class("omni-prompt-pill");
             }
 
+            stack.set_transition_duration(150);
             stack.set_visible_child_name("omni");
             if (win) win.set_keymode(Astal.Keymode.EXCLUSIVE);
             focusPromptEntry();
@@ -597,6 +598,7 @@ export function WindowPill(gdkmonitor: Gdk.Monitor) {
                 containerBox.remove_css_class("omni-prompt-pill");
                 containerBox.remove_css_class("omni-expanded-card");
                 containerBox.add_css_class("pill");
+                stack.set_transition_duration(120);
                 stack.set_visible_child_name("idle");
             };
 

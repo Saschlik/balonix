@@ -1,12 +1,12 @@
 import { Astal, Gtk, Gdk } from "astal/gtk4";
 import { Variable, bind } from "astal";
-import Adw from "gi://Adw?version=1";
 import GLib from "gi://GLib";
 import Gio from "gi://Gio";
 import { notificationService } from "../service/notifications";
 import { REPO_DIR, SCRIPTS_DIR, CONFIGS_DIR } from "../service/paths";
 import { soundService } from "../service/sounds";
-import { paginateSlices, petalIndexAt } from "../lib/radialMath";
+import { MAX_SLICES, paginateSlices, petalIndexAt } from "../lib/radialMath";
+import { SPRING_PROFILES, createScalarSpring, stepScalarSpring } from "./SpringMorph";
 import { LIVE_REFRESH_ACTIONS } from "./radial/types";
 import type { RadialCategory, RadialSliceItem } from "./radial/types";
 import { invalidateThemeCache } from "./radial/theme";
@@ -64,124 +64,128 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
     let win: Astal.Window;
     let drawingArea: Gtk.DrawingArea;
 
-    // ── Animation (Unified BalonixOS Spring Physics via Adw.SpringAnimation) ──
-    const springOpen = new Adw.SpringParams(0.88, 1.0, 420);
-    const springClose = new Adw.SpringParams(1.0, 1.0, 520);
-    const springLevel = new Adw.SpringParams(0.88, 1.0, 460);
-    const springHover = new Adw.SpringParams(0.90, 1.0, 520);
-
+    // ── Animation (Unified BalonixOS FrameClock Springs — retargetable, per-sector hover) ──
     const windowShown = Variable(false);
-    let animT = 0;          // 0 = zu, 1 = offen
-    let levelAnimT = 1;     // 0 = Ebenenwechsel startet, 1 = fertig
+    const openSpring = createScalarSpring(0, "expand");
+    const levelSpring = createScalarSpring(1, "resize");
+    const hoverSprings = Array.from({ length: MAX_SLICES }, () => createScalarSpring(0, "hover"));
     let levelAnimDir = 1;   // +1 = tiefer, -1 = zurück
-    let hoverAnimT = 1;     // Pop-Animation des gehoverten Sektors
 
-    let openSpringAnim: Adw.SpringAnimation | null = null;
-    let levelSpringAnim: Adw.SpringAnimation | null = null;
-    let hoverSpringAnim: Adw.SpringAnimation | null = null;
+    let tickId: number | null = null;
+    let tickHost: Gtk.Widget | null = null;
+    let lastFrameTimeUs = 0;
 
-    function startOpenAnim(opening: boolean) {
-        if (openSpringAnim) {
-            openSpringAnim.skip();
-            openSpringAnim = null;
+    function stopTick() {
+        if (tickId !== null && tickHost) {
+            try {
+                tickHost.remove_tick_callback(tickId);
+            } catch (_) {}
         }
+        tickId = null;
+        tickHost = null;
+        lastFrameTimeUs = 0;
+    }
+
+    function resetHoverSprings() {
+        for (const hs of hoverSprings) {
+            hs.value = 0;
+            hs.velocity = 0;
+            hs.target = 0;
+            hs.startValue = 0;
+        }
+    }
+
+    function finalizeCloseIfSettled() {
+        if (!isOpen.get() && openSpring.target === 0 && openSpring.value <= 0.002) {
+            windowShown.set(false);
+            currentLevel.set("root");
+            selectedCategoryIndex.set(-1);
+            selectedSubItemIndex.set(-1);
+            pageIndex.set(0);
+            hoveredIndex.set(-1);
+            resetHoverSprings();
+        }
+    }
+
+    function ensureTick() {
+        if (tickId !== null) return;
         const host = (drawingArea as Gtk.Widget) || (win as unknown as Gtk.Widget);
-        if (!host) {
-            animT = opening ? 1 : 0;
-            if (!opening) windowShown.set(false);
+        if (!host) return;
+        if (!host.get_mapped()) {
+            // If opening (window just became visible), wait for the `map` signal
+            // so the spring plays smoothly from 0 -> 1 on frame 1.
+            if (isOpen.get()) return;
+            openSpring.value = openSpring.target;
+            openSpring.velocity = 0;
+            levelSpring.value = levelSpring.target;
+            levelSpring.velocity = 0;
+            for (const hs of hoverSprings) {
+                hs.value = hs.target;
+                hs.velocity = 0;
+            }
+            finalizeCloseIfSettled();
+            drawingArea?.queue_draw();
             return;
         }
-        const from = animT;
-        const to = opening ? 1 : 0;
-        const target = Adw.CallbackAnimationTarget.new((val: number) => {
-            animT = val;
-            drawingArea?.queue_draw();
-        });
-        const anim = new Adw.SpringAnimation({
-            widget: host,
-            value_from: from,
-            value_to: to,
-            spring_params: opening ? springOpen : springClose,
-            target,
-        });
-        openSpringAnim = anim;
-        anim.connect("done", () => {
-            if (openSpringAnim === anim) openSpringAnim = null;
-            animT = to;
-            if (!opening && !isOpen.get()) {
-                windowShown.set(false);
-                currentLevel.set("root");
-                selectedCategoryIndex.set(-1);
-                selectedSubItemIndex.set(-1);
-                pageIndex.set(0);
-                hoveredIndex.set(-1);
+        tickHost = host;
+        lastFrameTimeUs = 0;
+        tickId = host.add_tick_callback((_w, frameClock) => {
+            const nowUs = frameClock ? frameClock.get_frame_time() : 0;
+            let dt = 1 / 60;
+            if (lastFrameTimeUs > 0 && nowUs > lastFrameTimeUs) {
+                dt = Math.min(1 / 30, Math.max(1 / 240, (nowUs - lastFrameTimeUs) / 1_000_000));
             }
+            lastFrameTimeUs = nowUs;
+
+            let active = false;
+            if (stepScalarSpring(openSpring, dt)) active = true;
+            if (stepScalarSpring(levelSpring, dt)) active = true;
+            for (const hs of hoverSprings) {
+                if (stepScalarSpring(hs, dt, 0.002, 0.01)) active = true;
+            }
+
             drawingArea?.queue_draw();
+
+            if (!active) {
+                tickId = null;
+                tickHost = null;
+                lastFrameTimeUs = 0;
+                finalizeCloseIfSettled();
+                return GLib.SOURCE_REMOVE;
+            }
+            return GLib.SOURCE_CONTINUE;
         });
-        anim.play();
+        host.queue_draw();
+    }
+
+    function startOpenAnim(opening: boolean) {
+        openSpring.startValue = openSpring.value;
+        openSpring.target = opening ? 1 : 0;
+        openSpring.profile = SPRING_PROFILES[opening ? "expand" : "close"];
+        ensureTick();
     }
 
     function startLevelAnim(dir: number) {
-        if (levelSpringAnim) {
-            levelSpringAnim.skip();
-            levelSpringAnim = null;
-        }
         levelAnimDir = dir;
-        const host = (drawingArea as Gtk.Widget) || (win as unknown as Gtk.Widget);
-        if (!host) {
-            levelAnimT = 1;
-            return;
-        }
-        levelAnimT = 0;
-        const target = Adw.CallbackAnimationTarget.new((val: number) => {
-            levelAnimT = val;
-            drawingArea?.queue_draw();
-        });
-        const anim = new Adw.SpringAnimation({
-            widget: host,
-            value_from: 0,
-            value_to: 1,
-            spring_params: springLevel,
-            target,
-        });
-        levelSpringAnim = anim;
-        anim.connect("done", () => {
-            if (levelSpringAnim === anim) levelSpringAnim = null;
-            levelAnimT = 1;
-            drawingArea?.queue_draw();
-        });
-        anim.play();
+        levelSpring.value = 0;
+        levelSpring.velocity = 0;
+        levelSpring.startValue = 0;
+        levelSpring.target = 1;
+        levelSpring.profile = SPRING_PROFILES.resize;
+        resetHoverSprings();
+        ensureTick();
     }
 
-    function startHoverAnim() {
-        if (hoverSpringAnim) {
-            hoverSpringAnim.skip();
-            hoverSpringAnim = null;
+    function setHoverTarget(nextIdx: number) {
+        if (hoveredIndex.get() === nextIdx) return;
+        hoveredIndex.set(nextIdx);
+        for (let i = 0; i < hoverSprings.length; i++) {
+            const hs = hoverSprings[i];
+            hs.startValue = hs.value;
+            hs.target = i === nextIdx ? 1 : 0;
+            hs.profile = SPRING_PROFILES.hover;
         }
-        const host = (drawingArea as Gtk.Widget) || (win as unknown as Gtk.Widget);
-        if (!host) {
-            hoverAnimT = 1;
-            return;
-        }
-        hoverAnimT = 0;
-        const target = Adw.CallbackAnimationTarget.new((val: number) => {
-            hoverAnimT = val;
-            drawingArea?.queue_draw();
-        });
-        const anim = new Adw.SpringAnimation({
-            widget: host,
-            value_from: 0,
-            value_to: 1,
-            spring_params: springHover,
-            target,
-        });
-        hoverSpringAnim = anim;
-        anim.connect("done", () => {
-            if (hoverSpringAnim === anim) hoverSpringAnim = null;
-            hoverAnimT = 1;
-            drawingArea?.queue_draw();
-        });
-        anim.play();
+        ensureTick();
     }
 
     function querySystemStatus() {
@@ -382,9 +386,16 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
         selectedSubItemIndex.set(-1);
         pageIndex.set(0);
         hoveredIndex.set(-1);
-        animT = 0;
-        levelAnimT = 1;
-        hoverAnimT = 1;
+        if (!windowShown.get()) {
+            openSpring.value = 0;
+            openSpring.velocity = 0;
+            openSpring.startValue = 0;
+            levelSpring.value = 1;
+            levelSpring.velocity = 0;
+            levelSpring.target = 1;
+            levelSpring.startValue = 1;
+            resetHoverSprings();
+        }
         windowShown.set(true);
         isOpen.set(true);
         soundService.play("radial_open");
@@ -459,9 +470,7 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
                     if (slices.length > 0) {
                         const cur = hoveredIndex.get();
                         const next = cur < 0 ? 0 : (cur + 1) % slices.length;
-                        hoveredIndex.set(next);
-                        startHoverAnim();
-                        drawingArea?.queue_draw();
+                        setHoverTarget(next);
                         return true;
                     }
                 }
@@ -471,9 +480,7 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
                     if (slices.length > 0) {
                         const cur = hoveredIndex.get();
                         const prev = cur <= 0 ? slices.length - 1 : cur - 1;
-                        hoveredIndex.set(prev);
-                        startHoverAnim();
-                        drawingArea?.queue_draw();
+                        setHoverTarget(prev);
                         return true;
                     }
                 }
@@ -492,15 +499,11 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
                 const cur = hoveredIndex.get();
                 if (dy > 0 || dx > 0) {
                     const next = cur < 0 ? 0 : (cur + 1) % slices.length;
-                    hoveredIndex.set(next);
-                    startHoverAnim();
-                    drawingArea?.queue_draw();
+                    setHoverTarget(next);
                     return true;
                 } else if (dy < 0 || dx < 0) {
                     const prev = cur <= 0 ? slices.length - 1 : cur - 1;
-                    hoveredIndex.set(prev);
-                    startHoverAnim();
-                    drawingArea?.queue_draw();
+                    setHoverTarget(prev);
                     return true;
                 }
                 return false;
@@ -550,6 +553,14 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
                                 height_request: 760,
                             });
 
+                            drawingArea.connect("destroy", () => stopTick());
+
+                            drawingArea.connect("map", () => {
+                                if (openSpring.value !== openSpring.target || levelSpring.value !== levelSpring.target) {
+                                    ensureTick();
+                                }
+                            });
+
                             drawingArea.set_draw_func((_self, cr, w, h) => {
                                 drawRadialWheel(cr, w, h, {
                                     slices: getActiveSlices(),
@@ -558,10 +569,11 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
                                     level: currentLevel.get(),
                                     selectedCategoryIndex: selectedCategoryIndex.get(),
                                     selectedSubItemIndex: selectedSubItemIndex.get(),
-                                    animT,
-                                    levelAnimT,
+                                    animT: openSpring.value,
+                                    levelAnimT: levelSpring.value,
                                     levelAnimDir,
-                                    hoverAnimT,
+                                    hoverAnimT: hoverSprings[hoveredIndex.get()]?.value ?? 0,
+                                    hoverAmounts: hoverSprings.map((hs) => hs.value),
                                 });
                             });
 
@@ -575,18 +587,20 @@ export function RadialMenu(gdkmonitor: Gdk.Monitor) {
 
                                 if (dist < 116 || dist > 328) {
                                     if (hoveredIndex.get() !== -1) {
-                                        hoveredIndex.set(-1);
-                                        drawingArea.queue_draw();
+                                        setHoverTarget(-1);
                                     }
                                 } else {
                                     const slices = getActiveSlices();
                                     const idx = petalIndexAt(dx, dy, slices.length);
 
                                     if (idx >= 0 && idx < slices.length && idx !== hoveredIndex.get()) {
-                                        hoveredIndex.set(idx);
-                                        startHoverAnim();
-                                        drawingArea.queue_draw();
+                                        setHoverTarget(idx);
                                     }
+                                }
+                            });
+                            motion.connect("leave", () => {
+                                if (hoveredIndex.get() !== -1) {
+                                    setHoverTarget(-1);
                                 }
                             });
                             drawingArea.add_controller(motion);

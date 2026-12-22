@@ -1,7 +1,7 @@
 import { Astal, Gtk, Gdk } from "astal/gtk4";
 import { Variable, bind } from "astal";
-import Adw from "gi://Adw?version=1";
 import GLib from "gi://GLib";
+import { SpringMorphController } from "./SpringMorph";
 import { getMonitorMetrics } from "../service/geometry";
 import { niri } from "../service/niri";
 import { osd } from "../service/osd";
@@ -66,9 +66,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
     let tabStack: Gtk.Stack;
     let expandedBodyBox: Gtk.Box | null = null;
     let clockLabel: Gtk.Label | null = null;
-    let idleAnim: Adw.SpringAnimation | null = null;
-    let expandAnim: Adw.SpringAnimation | null = null;
-    let bannerAnim: Adw.SpringAnimation | null = null;
+    let morph: SpringMorphController | null = null;
     let bannerTimer: number | null = null;
     let bannerMeasureTimer: number | null = null;
     let bannerNotifId: number | null = null;
@@ -88,9 +86,6 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             bannerMeasureTimer = null;
         }
     }
-
-    const springParams = new Adw.SpringParams(0.88, 1.0, 420);
-    const springParamsClose = new Adw.SpringParams(1.0, 1.0, 750);
 
     function computeClockIdleWidth(): number {
         if (osd.active.get()) return 210;
@@ -129,47 +124,11 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
     const bannerThumbSize = isNarrowBanner ? 72 : 100;
 
     function animateIdleWidth(targetW: number) {
-        if (isExpanded.get() || bannerNotif.get() || bannerAnim) return;
-        if (!containerBox) {
-            currentIdleWidth = targetW;
-            return;
-        }
-        const startW = containerBox.get_width() || currentIdleWidth;
-        if (Math.abs(targetW - startW) < 2) return;
-
-        if (idleAnim) {
-            idleAnim.skip();
-            idleAnim = null;
-        }
-
+        if (isExpanded.get() || bannerNotif.get() || isBannerClosing) return;
         currentIdleWidth = targetW;
-        if (!containerBox.get_mapped()) {
-            applyPillSize(win, containerBox, targetW, 36);
-            return;
-        }
-
-        const animTarget = Adw.CallbackAnimationTarget.new((progress: number) => {
-            if (isExpanded.get() || bannerNotif.get()) return;
-            const w = Math.max(36, Math.round(startW + (targetW - startW) * progress));
-            applyPillSize(win, containerBox, w, 36);
-        });
-
-        idleAnim = new Adw.SpringAnimation({
-            widget: containerBox,
-            value_from: 0,
-            value_to: 1,
-            spring_params: springParams,
-            target: animTarget,
-        });
-
-        idleAnim.connect("done", () => {
-            idleAnim = null;
-            if (!isExpanded.get() && !bannerNotif.get()) {
-                applyPillSize(win, containerBox, currentIdleWidth, 36);
-            }
-        });
-
-        idleAnim.play();
+        if (!morph) return;
+        if (Math.abs(targetW - morph.currentTargetW) < 2) return;
+        morph.morphTo(targetW, 36, "idle");
     }
 
     const setClockSideMargin = (expanded: boolean, padX: number) => {
@@ -180,16 +139,12 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
         cancelBannerTimers();
         isBannerClosing = false;
         bannerAnimGeneration++;
-        if (bannerAnim) {
-            const old = bannerAnim;
-            bannerAnim = null;
-            old.skip();
-        }
         bannerNotif.set(null);
         bannerNotifId = null;
         bannerContentBox?.set_opacity(1);
         containerBox?.remove_css_class("clock-banner");
         if (!isExpanded.get()) {
+            morph?.snap(currentIdleWidth, 36);
             endExpandedShadow(
                 win, containerBox,
                 "astal-bar-clock", "astal-bar-expanded-clock",
@@ -207,62 +162,11 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
     ) {
         if (!containerBox) return;
         const animGen = ++bannerAnimGeneration;
-        if (idleAnim) {
-            idleAnim.skip();
-            idleAnim = null;
-        }
-        if (bannerAnim) {
-            const old = bannerAnim;
-            bannerAnim = null;
-            old.skip();
-        }
         if (withShadow) {
             beginExpandedShadow(win);
         }
-        const finishClose = () => {
-            onComplete?.();
-            if (!withShadow && !isExpanded.get() && !bannerNotif.get()) {
-                endExpandedShadow(
-                    win, containerBox,
-                    "astal-bar-clock", "astal-bar-expanded-clock",
-                    metrics.pillTopMargin, setClockSideMargin,
-                    targetW, targetH,
-                );
-            } else {
-                applyPillSize(win, containerBox, targetW, targetH);
-            }
-        };
-        if (!containerBox.get_mapped()) {
-            finishClose();
-            return;
-        }
-        const startW = containerBox.get_width() || currentIdleWidth;
-        const startH = containerBox.get_height() || 36;
         let switchedToIdle = false;
-        const animTarget = Adw.CallbackAnimationTarget.new((progress: number) => {
-            if (animGen !== bannerAnimGeneration) return;
-            const w = Math.max(36, Math.round(startW + (targetW - startW) * progress));
-            const h = Math.max(36, Math.round(startH + (targetH - startH) * progress));
-            applyPillSize(win, containerBox, w, h);
-            if (!withShadow && onComplete) {
-                if (progress < 0.92) {
-                    bannerContentBox?.set_opacity(Math.max(0, 1 - progress / 0.85));
-                } else if (!switchedToIdle) {
-                    switchedToIdle = true;
-                    onComplete();
-                }
-            }
-        });
-        bannerAnim = new Adw.SpringAnimation({
-            widget: containerBox,
-            value_from: 0,
-            value_to: 1,
-            spring_params: withShadow ? springParams : springParamsClose,
-            target: animTarget,
-        });
-        bannerAnim.connect("done", () => {
-            if (animGen !== bannerAnimGeneration) return;
-            bannerAnim = null;
+        const finishClose = () => {
             if (!switchedToIdle) {
                 switchedToIdle = true;
                 onComplete?.();
@@ -277,8 +181,29 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             } else {
                 applyPillSize(win, containerBox, targetW, targetH);
             }
+        };
+        if (!morph || !containerBox.get_mapped()) {
+            morph?.snap(targetW, targetH);
+            finishClose();
+            return;
+        }
+        morph.morphTo(targetW, targetH, withShadow ? "resize" : "close", {
+            onProgress: (progress) => {
+                if (animGen !== bannerAnimGeneration) return;
+                if (!withShadow && onComplete) {
+                    if (progress < 0.92) {
+                        bannerContentBox?.set_opacity(Math.max(0, 1 - progress / 0.85));
+                    } else if (!switchedToIdle) {
+                        switchedToIdle = true;
+                        onComplete();
+                    }
+                }
+            },
+            onSettled: () => {
+                if (animGen !== bannerAnimGeneration) return;
+                finishClose();
+            },
         });
-        bannerAnim.play();
     }
 
     function measureBannerHeight(): number {
@@ -301,15 +226,6 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
         cancelBannerTimers();
         isBannerClosing = false;
         bannerAnimGeneration++;
-        if (idleAnim) {
-            idleAnim.skip();
-            idleAnim = null;
-        }
-        if (bannerAnim) {
-            const old = bannerAnim;
-            bannerAnim = null;
-            old.skip();
-        }
 
         bannerNotif.set(notif);
         bannerNotifId = notif.id;
@@ -378,12 +294,8 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
         } else {
             isBannerClosing = false;
             bannerAnimGeneration++;
-            if (bannerAnim) {
-                const old = bannerAnim;
-                bannerAnim = null;
-                old.skip();
-            }
             commitIdleView();
+            morph?.snap(currentIdleWidth, 36);
             endExpandedShadow(
                 win, containerBox,
                 "astal-bar-clock", "astal-bar-expanded-clock",
@@ -404,23 +316,12 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
         isExpanded.set(next);
         const gen = ++expandGeneration;
 
-        if (idleAnim) {
-            idleAnim.skip();
-            idleAnim = null;
-        }
-        if (expandAnim) {
-            expandAnim.skip();
-            expandAnim = null;
-        }
-
         if (!next) {
             currentIdleWidth = computeClockIdleWidth();
         }
 
         const targetW = next ? metrics.targetExpandedWidth : currentIdleWidth;
         const targetH = next ? metrics.targetExpandedHeight : 36;
-        const startW = containerBox.get_width() || (next ? currentIdleWidth : metrics.targetExpandedWidth);
-        const startH = containerBox.get_height() || (next ? 36 : metrics.targetExpandedHeight);
 
         if (next) {
             lastFocusedWindowId = niri.getFocusedWindowId();
@@ -438,7 +339,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             containerBox.remove_css_class("clock-pill");
             containerBox.remove_css_class("has-notif");
             containerBox.set_cursor_from_name("default");
-            mainStack.set_transition_duration(220);
+            mainStack.set_transition_duration(150);
             mainStack.set_visible_child_name("expanded");
             const defaultTab = notifCount.get() > 0 ? "notifications" : "calendar";
             if (currentTab.get() !== defaultTab) {
@@ -461,7 +362,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                 containerBox.add_css_class("has-notif");
             }
             containerBox.set_cursor_from_name("pointer");
-            mainStack.set_transition_duration(140);
+            mainStack.set_transition_duration(120);
             mainStack.set_visible_child_name(osd.active.get() ? "osd" : "idle");
             if (win) win.set_keymode(Astal.Keymode.NONE);
             niri.restoreFocusIfLost(
@@ -471,23 +372,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             );
         }
 
-        const animTarget = Adw.CallbackAnimationTarget.new((progress: number) => {
-            const w = Math.max(next ? 36 : currentIdleWidth, Math.round(startW + (targetW - startW) * progress));
-            const h = Math.max(36, Math.round(startH + (targetH - startH) * progress));
-            applyPillSize(win, containerBox, w, h);
-        });
-
-        const anim = new Adw.SpringAnimation({
-            widget: containerBox,
-            value_from: 0,
-            value_to: 1,
-            spring_params: next ? springParams : springParamsClose,
-            target: animTarget,
-        });
-        expandAnim = anim;
-
-        anim.connect("done", () => {
-            if (expandAnim === anim) expandAnim = null;
+        const onSettled = () => {
             if (gen !== expandGeneration) return;
             if (!next) {
                 if (win) win.set_keymode(Astal.Keymode.NONE);
@@ -513,9 +398,13 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                     return GLib.SOURCE_REMOVE;
                 });
             }
-        });
+        };
 
-        anim.play();
+        if (morph) {
+            morph.morphTo(targetW, targetH, next ? "expand" : "close", { onSettled });
+        } else {
+            onSettled();
+        }
     }
 
     const showIdleBadge = Variable.derive(
@@ -681,6 +570,14 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
             setup={(self) => {
                 containerBox = self;
                 self.set_cursor_from_name("pointer");
+                morph = new SpringMorphController({
+                    widget: self,
+                    initialW: currentIdleWidth,
+                    initialH: 36,
+                    minW: 36,
+                    minH: 36,
+                    apply: (w, h) => applyPillSize(win, containerBox, w, h),
+                });
 
                 const click = new Gtk.GestureClick();
                 click.connect("released", () => {
@@ -697,7 +594,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                 hhomogeneous={false}
                 interpolate_size={false}
                 transition_type={Gtk.StackTransitionType.CROSSFADE}
-                transition_duration={280}
+                transition_duration={150}
                 hexpand={true}
                 vexpand={true}
             >
@@ -837,7 +734,7 @@ export function ClockPill(gdkmonitor: Gdk.Monitor) {
                                         visible_child_name={bind(currentTab)}
                                         vexpand={true}
                                         transition_type={Gtk.StackTransitionType.CROSSFADE}
-                                        transition_duration={250}
+                                        transition_duration={160}
                                     >
                                         {calendarCtrl.view}
                                         <NotificationsTab notifCount={notifCount} visibleNotifications={visibleNotifications} />

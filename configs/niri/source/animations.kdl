@@ -3,7 +3,7 @@
 // ============================================
 // Einheitliche Bewegungssprache über Niri, AGS Morphing Pills & Radial Menu:
 // - Öffnen / Bewegung: damping-ratio=0.88, stiffness=420 (ruhig, organisch, kein Über-Bounce)
-// - Schließen:         damping-ratio=1.0,  stiffness=520 (sauber & präzise ohne Nachschwingen)
+// - Schließen:         damping-ratio=1.0,  stiffness=540 (sauber & präzise ohne Nachschwingen)
 // - 100% Flat & Borderless: Keine künstlichen Ränder oder störende Schatten
 
 animations {
@@ -21,7 +21,7 @@ animations {
 
     // Fenster Schließen (Mod+Q) — identisch zu AGS Close-Spring
     window-close {
-        spring damping-ratio=1.0 stiffness=520 epsilon=0.0005
+        spring damping-ratio=1.0 stiffness=540 epsilon=0.0005
     }
 
     // Virtuelle Workspaces (Mod+Up/Down & 3-Finger-Geste)
@@ -39,9 +39,9 @@ animations {
         spring damping-ratio=0.88 stiffness=440 epsilon=0.0005
     }
 
-    // Screenshot-Auswahl — passend zu CSS .pill-content-stage
+    // Screenshot-Auswahl — passend zu CSS .pill-content-stage & Effects-Kurve
     screenshot-ui-open {
-        duration-ms 200
+        duration-ms 180
         curve "cubic-bezier" 0.16 1.0 0.3 1.0
     }
 
@@ -52,7 +52,7 @@ animations {
 
     // Alt+Tab Schnellwechsler Schließen
     recent-windows-close {
-        spring damping-ratio=1.0 stiffness=520 epsilon=0.001
+        spring damping-ratio=1.0 stiffness=540 epsilon=0.001
     }
 
     // System-Benachrichtigungen & Bestätigungsdialoge

@@ -17,24 +17,84 @@
 import Gtk from "gi://Gtk";
 import GLib from "gi://GLib";
 
-export type SpringProfileName = "expand" | "resize" | "close" | "idle";
+export type SpringProfileName = "expand" | "resize" | "close" | "idle" | "hover";
 
-interface SpringSpec {
+export interface SpringSpec {
     stiffness: number;
     dampingRatio: number;
     allowOvershoot: boolean;
 }
 
-const PROFILES: Record<SpringProfileName, SpringSpec> = {
-    // Spatial Expressive (Richtlinie 01 §6): lebendig, minimaler organischer Überschwinger (~2 %)
-    expand: { stiffness: 470, dampingRatio: 0.87, allowOvershoot: true },
-    // Höhen-Nachführung (Antwort, Live-Suche): direkt und ruhig ohne Nachwippen
-    resize: { stiffness: 520, dampingRatio: 0.96, allowOvershoot: false },
-    // Schließen: kritisch gedämpft, zügig, kein Einschnüren unter Zielmaß
-    close: { stiffness: 600, dampingRatio: 1.0, allowOvershoot: false },
-    // Idle-Breitenwechsel beim Fensterfokus: sanft und unaufdringlich
-    idle: { stiffness: 420, dampingRatio: 0.96, allowOvershoot: false },
+/**
+ * BalonixOS Unified Spring Suite — exakt abgestimmt auf Niri (`configs/niri/source/animations.kdl`):
+ * - expand: 420 / 0.88 (~1,6 % organischer Überschwinger)
+ * - resize: 480 / 0.96 (direkt & ruhig ohne Nachwippen)
+ * - close:  540 / 1.00 (kritisch gedämpft, zügig, kein Einschnüren)
+ * - idle:   420 / 0.96 (ruhige Breitenwechsel bei Fokus/Uhrzeit)
+ * - hover:  520 / 0.92 (schneller, weicher Sektor-Pop & Abklingen)
+ */
+export const SPRING_PROFILES: Record<SpringProfileName, SpringSpec> = {
+    expand: { stiffness: 420, dampingRatio: 0.88, allowOvershoot: true },
+    resize: { stiffness: 480, dampingRatio: 0.96, allowOvershoot: false },
+    close:  { stiffness: 540, dampingRatio: 1.0,  allowOvershoot: false },
+    idle:   { stiffness: 420, dampingRatio: 0.96, allowOvershoot: false },
+    hover:  { stiffness: 520, dampingRatio: 0.92, allowOvershoot: false },
 };
+
+const PROFILES = SPRING_PROFILES;
+
+export interface ScalarSpringState {
+    value: number;
+    velocity: number;
+    target: number;
+    startValue: number;
+    profile: SpringSpec;
+}
+
+export function createScalarSpring(initial = 0, profileName: SpringProfileName = "expand"): ScalarSpringState {
+    return {
+        value: initial,
+        velocity: 0,
+        target: initial,
+        startValue: initial,
+        profile: SPRING_PROFILES[profileName],
+    };
+}
+
+export function stepScalarSpring(
+    s: ScalarSpringState,
+    dt: number,
+    posEps = 0.001,
+    velEps = 0.008,
+): boolean {
+    const { stiffness, dampingRatio, allowOvershoot } = s.profile;
+    const damping = 2 * dampingRatio * Math.sqrt(stiffness);
+    const steps = Math.max(1, Math.ceil(dt / SUBSTEP_DT));
+    const hStep = dt / steps;
+
+    for (let i = 0; i < steps; i++) {
+        const acc = stiffness * (s.target - s.value) - damping * s.velocity;
+        s.velocity += acc * hStep;
+        s.value += s.velocity * hStep;
+    }
+
+    if (!allowOvershoot) {
+        if (s.target >= s.startValue && s.value > s.target) {
+            s.value = s.target;
+            s.velocity = 0;
+        } else if (s.target <= s.startValue && s.value < s.target) {
+            s.value = s.target;
+            s.velocity = 0;
+        }
+    }
+
+    if (Math.abs(s.value - s.target) <= posEps && Math.abs(s.velocity) <= velEps) {
+        s.value = s.target;
+        s.velocity = 0;
+        return false;
+    }
+    return true;
+}
 
 export interface MorphHooks {
     onProgress?: (progress: number, curW: number, curH: number) => void;

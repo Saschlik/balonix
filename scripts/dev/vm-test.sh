@@ -80,7 +80,7 @@ qemu-system-x86_64 \
   -chardev socket,id=chrtpm,path="$SWTPM_STATE/sock" \
   -tpmdev emulator,id=tpm0,chardev=chrtpm \
   -device tpm-crb,tpmdev=tpm0 \
-  -boot order=cd \
+  -boot order=dc,menu=on \
   -drive file="$DISK",if=virtio,format=qcow2 \
   -drive file="$ISO",media=cdrom,readonly=on \
   -device virtio-vga \

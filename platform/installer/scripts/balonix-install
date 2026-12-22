@@ -16,6 +16,18 @@ fi
 
 LOG_FILE="/tmp/balonix-install.log"
 exec 3>&1 4>&2
+on_error() {
+  local rc=$?
+  echo "" >&3
+  echo "❌ Fehler bei der Einrichtung (Exit-Code $rc)." >&3
+  if [ -s "$LOG_FILE" ]; then
+    echo "── Letzte Zeilen aus $LOG_FILE ──" >&3
+    tail -n 30 "$LOG_FILE" >&3
+    echo "──────────────────────────────────" >&3
+  fi
+  echo "Vollständiges Protokoll: $LOG_FILE" >&3
+}
+trap on_error ERR
 trap 'rm -rf /tmp/balonix-pass-* /tmp/balonix-tpl-src /tmp/balonix-install-system 2>/dev/null || true' EXIT
 
 has_gum() { command -v gum >/dev/null 2>&1; }
@@ -466,9 +478,17 @@ step_install_system() {
   if [ -d '/etc/balonix-iso-src' ]; then
     local iso_src
     iso_src=$(readlink -f /etc/balonix-iso-src)
+    local extra_overrides=(--override-input balonix "path:${iso_src}")
+    if command -v jq >/dev/null 2>&1 && [ -f "${iso_src}/flake.lock" ]; then
+      local nixpkgs_rev
+      nixpkgs_rev=$(jq -r '.nodes.nixpkgs.locked.rev // empty' "${iso_src}/flake.lock" 2>/dev/null || true)
+      if [[ "$nixpkgs_rev" =~ ^[0-9a-f]{40}$ ]]; then
+        extra_overrides+=(--override-input nixpkgs "github:NixOS/nixpkgs/${nixpkgs_rev}")
+      fi
+    fi
     nix --extra-experimental-features "nix-command flakes" build \
       --no-write-lock-file \
-      --override-input balonix "path:${iso_src}" \
+      "${extra_overrides[@]}" \
       "${TARGET_PERSONAL}#nixosConfigurations.desktop.config.system.build.toplevel" \
       --out-link /tmp/balonix-install-system
     nixos-install --root /mnt --system /tmp/balonix-install-system --no-root-passwd
@@ -495,14 +515,21 @@ run_logged_fn "Programme und Schreibwerkzeuge werden vorbereitet..." step_instal
 run_logged_fn "Letzte Handgriffe werden erledigt..." step_finalize_user
 
 # 6. TPM2 Komfort-Schloss (optional)
+TPM2_POSTBOOT_HINT=""
 if command -v systemd-cryptenroll >/dev/null 2>&1; then
   echo ""
   if has_gum; then
     if gum confirm --affirmative "Ja, automatisch aufsperren" --negative "Nein, jedes Mal tippen" "Möchten Sie, dass der Computer zu Hause automatisch aufsperrt, solange niemand die Festplatte ausbaut?"; then
-      echo "• Automatisches Aufsperren für diesen Computer wird aktiviert..."
+      echo "• Hinweis: Beim ersten Neustart ins neue System geben Sie Ihr Kennwort noch einmal ein,"
+      echo "  da der Bootloader der Live-ISO vom installierten System abweicht (PCR 4)."
+      echo "  Danach binden Sie TPM2 sauber an das installierte System."
       systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=0+4+7 "$PART_ROOT" >> "$LOG_FILE" 2>&1 || true
       if [ -n "$PART_SWAP" ]; then
         systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=0+4+7 "$PART_SWAP" >> "$LOG_FILE" 2>&1 || true
+      fi
+      TPM2_POSTBOOT_HINT="sudo balonix-enroll-tpm2 ${PART_ROOT} --wipe-tpm2"
+      if [ -n "$PART_SWAP" ]; then
+        TPM2_POSTBOOT_HINT="${TPM2_POSTBOOT_HINT} && sudo balonix-enroll-tpm2 ${PART_SWAP} --wipe-tpm2"
       fi
     fi
   fi
@@ -512,19 +539,32 @@ fi
 
 clear
 if has_gum; then
-  gum style --foreground 82 --border double --margin "1 2" --padding "1 2" \
-    "🎉 Alles geschafft! Ihr Computer ist startklar." \
-    "" \
-    "BalonixOS wurde erfolgreich eingerichtet." \
-    "" \
-    "Zwei einfache Schritte für den Start:" \
-    "1. Ziehen Sie jetzt den USB-Installationsstick vorsichtig aus dem Computer." \
+  DONE_LINES=(
+    "🎉 Alles geschafft! Ihr Computer ist startklar."
+    ""
+    "BalonixOS wurde erfolgreich eingerichtet."
+    ""
+    "Zwei einfache Schritte für den Start:"
+    "1. Ziehen Sie jetzt den USB-Installationsstick vorsichtig aus dem Computer."
     "2. Drücken Sie unten auf den Knopf, um den Computer neu zu starten."
+  )
+  if [ -n "$TPM2_POSTBOOT_HINT" ]; then
+    DONE_LINES+=(
+      ""
+      "TPM2-Hinweis: Beim 1. Start einmal Ihr Kennwort tippen, danach im Terminal:"
+      "  ${TPM2_POSTBOOT_HINT}"
+    )
+  fi
+  gum style --foreground 82 --border double --margin "1 2" --padding "1 2" "${DONE_LINES[@]}"
 else
   echo "=========================================================="
   echo " 🎉 Alles geschafft! Ihr Computer ist startklar."
   echo " 1. Ziehen Sie den USB-Stick vorsichtig ab."
   echo " 2. Starten Sie den Computer neu."
+  if [ -n "$TPM2_POSTBOOT_HINT" ]; then
+    echo " TPM2-Hinweis: Beim 1. Start Kennwort tippen, danach:"
+    echo "   ${TPM2_POSTBOOT_HINT}"
+  fi
   echo "=========================================================="
 fi
 

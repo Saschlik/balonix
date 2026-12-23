@@ -4,9 +4,10 @@
 # (`Super+L` / `loginctl lock-session`) als auch zwingend VOR Suspend & Hibernation
 # aktiv wird (Protection against Wake-from-Sleep / RAM-Zugriff).
 #
-# Design: "Capsule & Crest" — randlose Top-Bar-Identitätspille, offizielles
-# kreiskonstruiertes BalonixOS-Emblem (Matugen Dual-Tone), ruhige Geist-Typografie
-# und runde Passwort-Kapsel ohne Outlines/Borders.
+# Design: Schweizer 2-Gruppen-Raster (Gesetz der Nähe, Ähnlichkeit & Prägnanz)
+# — Gruppe 1: Zeit & Datum (optisches Zentrum), Gruppe 2: Benutzername &
+# randlose 18px-Eingabekapsel (globaler BalonixOS-Radius), Fuß-Signet:
+# offizielles kreiskonstruiertes BalonixOS-Logo in Matugen-Dual-Tone.
 #
 # Bewusst OHNE unerwünschten Idle-Auto-Lock während der Arbeit am Schreibtisch;
 # überwacht in einem eigenen User-Service unabhängig von `niri_idle.sh` (Caffeine).
@@ -148,7 +149,7 @@ let
       # Offizielles kreiskonstruiertes BalonixOS-Logo in den aktiven Matugen-Akzentfarben rendern.
       LOCK_LOGO="$RUNTIME_DIR/balonix-lock-logo.png"
       LOCK_LOGO_KEY="$RUNTIME_DIR/balonix-lock-logo.key"
-      LOGO_WANT_KEY="$ACCENT|$ACCENT2|v1"
+      LOGO_WANT_KEY="$ACCENT|$ACCENT2|v2"
       LOGO_CUR_KEY=""
       [ -r "$LOCK_LOGO_KEY" ] && LOGO_CUR_KEY=$(cat "$LOCK_LOGO_KEY" 2>/dev/null || true)
       USE_LOCK_LOGO=0
@@ -157,7 +158,7 @@ let
         TMP_SVG="$RUNTIME_DIR/balonix-lock-logo.tmp.svg"
         TMP_PNG="$RUNTIME_DIR/balonix-lock-logo.tmp.png"
         sed -e "s/#7EBAE4/#$ACCENT/gi" -e "s/#5277C3/#$ACCENT2/gi" ${officialLogoSvg} > "$TMP_SVG"
-        if rsvg-convert -w 288 -h 288 "$TMP_SVG" -o "$TMP_PNG" 2>/dev/null; then
+        if rsvg-convert -w 144 -h 144 "$TMP_SVG" -o "$TMP_PNG" 2>/dev/null; then
           mv -f "$TMP_PNG" "$LOCK_LOGO"
           printf '%s' "$LOGO_WANT_KEY" > "$LOCK_LOGO_KEY"
           USE_LOCK_LOGO=1
@@ -171,15 +172,16 @@ let
 
       if [ "$USE_LOCK_LOGO" -eq 1 ]; then
         LOGO_BLOCK=$(cat <<LOGOEOF
+      # Ruhiges Marken-Signet am unteren Bildrand (32 px Rasterabstand)
       image {
           monitor =
           path = $LOCK_LOGO
-          size = 108
+          size = 36
           rounding = 0
           border_size = 0
-          position = 0, 178
+          position = 0, 32
           halign = center
-          valign = center
+          valign = bottom
       }
       LOGOEOF
         )
@@ -187,16 +189,19 @@ let
         LOGO_BLOCK=""
       fi
 
-      # Benutzername XML-sicher für die obere Identitätspille aufbereiten.
+      # Benutzername XML-sicher für die Unlock-Gruppe aufbereiten.
       RAW_USER="$(id -un)"
       SAFE_USER=$(printf '%s' "$RAW_USER" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
-      PILL_LABEL_LEN=$(( ''${#RAW_USER} + 14 ))
-      PILL_W=$(( PILL_LABEL_LEN * 8 + 44 ))
-      [ "$PILL_W" -lt 184 ] && PILL_W=184
 
       # ── Primär: hyprlock (ext-session-lock-v1, läuft auf Niri) ───────────
       # Screencopy & FadeIn deaktiviert, weil NVIDIA-DMABUF-Screencopy auf Niri
       # sonst Streifen-Artefakte erzeugt.
+      #
+      # Abstandslogik (Gesetz der Nähe: Außenabstand ≥ 4 × Innenabstand):
+      #   Gruppe 1 (Zeit):   Zeit (+104) · 20px · Datum (+32)
+      #   Zäsur:             ~94px Weißraum
+      #   Gruppe 2 (Unlock): Name (-76)  · 16px · Feld  (-122, H=48, R=18)
+      #   Fuß-Signet:        Logo (bottom +32, 36px)
       CONF="$RUNTIME_DIR/balonix-hyprlock.conf"
       umask 077
       cat > "$CONF" <<EOF
@@ -214,46 +219,19 @@ let
 
       $BG_BLOCK
 
-      # Obere randlose Identitätspille (spiegelt die Top-Bar-Pills von BalonixOS)
-      shape {
-          monitor =
-          size = $PILL_W, 36
-          color = rgba(''${SURF}d8)
-          rounding = -1
-          border_size = 0
-          position = 0, -22
-          halign = center
-          valign = top
-      }
-
-      label {
-          monitor =
-          text = <span foreground="##$ACCENT">●</span>  <span foreground="##$TEXT" font_weight="medium">$SAFE_USER</span>  <span foreground="##$MUTED">·  BalonixOS</span>
-          color = rgb($TEXT)
-          font_size = 13
-          font_family = Geist
-          text_align = center
-          position = 0, -31
-          halign = center
-          valign = top
-      }
-
-      $LOGO_BLOCK
-
-      # Uhrzeit (Geist SemiBold, ruhige vertikale Mitte)
+      # ── Gruppe 1: Zeit & Datum (optischer Schwerpunkt) ───────────────────
       label {
           monitor =
           text = \$TIME
           color = rgb($TEXT)
-          font_size = 112
+          font_size = 128
           font_family = Geist SemiBold
           shadow_passes = 0
-          position = 0, 48
+          position = 0, 104
           halign = center
           valign = center
       }
 
-      # Datum (systemeigene Locale, ohne ASCII-/Hex-Flimmern)
       label {
           monitor =
           text = cmd[update:60000] date "+%A, %-d. %B"
@@ -261,28 +239,28 @@ let
           font_size = 16
           font_family = Geist Medium
           shadow_passes = 0
-          position = 0, -24
+          position = 0, 32
           halign = center
           valign = center
       }
 
-      # Ruhiger Akzent-Trenner (randlose Mini-Kapsel)
-      shape {
+      # ── Gruppe 2: Identität & Entsperren (globaler Radius 18px) ──────────
+      label {
           monitor =
-          size = 36, 4
-          color = rgba(''${ACCENT}cc)
-          rounding = -1
-          border_size = 0
-          position = 0, -56
+          text = $SAFE_USER
+          color = rgb($TEXT)
+          font_size = 15
+          font_family = Geist Medium
+          shadow_passes = 0
+          position = 0, -76
           halign = center
           valign = center
       }
 
-      # Randlose Unlock-Kapsel (runde Punkte passend zum kreiskonstruierten Logo)
       input-field {
           monitor =
-          size = 320, 52
-          rounding = -1
+          size = 320, 48
+          rounding = 18
           outline_thickness = 0
           outer_color = rgba(00000000)
           inner_color = rgba(''${SURF}e6)
@@ -299,13 +277,15 @@ let
           fade_on_empty = false
           hide_input = false
           font_family = Geist
-          placeholder_text = <span foreground="##$MUTED">Passwort eingeben</span>
+          placeholder_text = <span foreground="##$MUTED">Passwort</span>
           fail_text = <span foreground="##$WRONG">Falsches Passwort  (\$ATTEMPTS)</span>
           shadow_passes = 0
-          position = 0, -118
+          position = 0, -122
           halign = center
           valign = center
       }
+
+      $LOGO_BLOCK
       EOF
 
       # hyprlock blockiert bis zum Entsperren -> im Hintergrund starten.

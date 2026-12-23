@@ -569,6 +569,56 @@ pub fn match_catalog_vectors(
     )
 }
 
+/// Returns the top-`k` unique catalog candidates as `(action_id, doc_text)` pairs for Stage-2 reranking.
+pub fn top_catalog_candidates_for_rerank(
+    query_vec: &[f32],
+    index: &CatalogVectorIndex,
+    k: usize,
+) -> Vec<(String, String)> {
+    let q_unit = match index.mean_vec.as_deref() {
+        Some(mu) if mu.len() == query_vec.len() => match center_and_normalize(query_vec, mu) {
+            Some(v) => v,
+            None => return Vec::new(),
+        },
+        _ => match normalize_unit(query_vec) {
+            Some(v) => v,
+            None => return Vec::new(),
+        },
+    };
+    let mut best_by_id: HashMap<&str, f32> = HashMap::new();
+    for item in &index.items {
+        if item.unit_vec.len() != q_unit.len() {
+            continue;
+        }
+        let dot: f32 = q_unit
+            .iter()
+            .zip(item.unit_vec.iter())
+            .map(|(a, b)| a * b)
+            .sum();
+        let entry = best_by_id
+            .entry(item.id.as_str())
+            .or_insert(f32::NEG_INFINITY);
+        if dot > *entry {
+            *entry = dot;
+        }
+    }
+    let mut ranked: Vec<(&str, f32)> = best_by_id.into_iter().collect();
+    ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    ranked
+        .into_iter()
+        .take(k)
+        .map(|(id, _)| {
+            let doc = index
+                .meta
+                .get(id)
+                .map(|m| m.title_de.clone())
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| id.to_string());
+            (id.to_string(), doc)
+        })
+        .collect()
+}
+
 /// Scores a query vector using explicit calibrated thresholds (used by active Vector-Head).
 /// When `index.mean_vec` is present (`catalog_mean.f32`), subtracts `mu` and L2-normalizes query.
 pub fn match_catalog_vectors_with_thresholds(

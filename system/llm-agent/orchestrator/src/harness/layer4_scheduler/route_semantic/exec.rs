@@ -4,7 +4,13 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use super::catalog_index::{is_safe_green_catalog_action, load_catalog_index_for_head};
+use super::catalog_index::{
+    is_safe_green_catalog_action, load_catalog_index_for_head, top_catalog_candidates_for_rerank,
+};
+use super::rerank::{
+    call_rerank_server, decide_reranked_catalog_action, resolve_rerank_port, RerankMode,
+    RERANK_MIN_MARGIN, RERANK_MIN_SIGMOID, RERANK_TOP_K,
+};
 use super::{
     decide_semantic_route_with_vector_os, match_vector_os_scores, query_has_numeric_param,
     SemanticDecision, SemanticRouteFlags, VECTOR_OS_SUBACTION_FLOOR, VECTOR_OS_TIE_MARGIN,
@@ -505,6 +511,100 @@ pub(in crate::harness::layer4_scheduler) fn try_execute_semantic_stage1(
             }
             _ => None,
         },
-        SemanticDecision::None => None,
+        SemanticDecision::None => {
+            let mode = RerankMode::from_env();
+            if mode == RerankMode::Off
+                || flags.is_readonly_mode
+                || flags.is_question_or_chat
+                || flags.has_negation
+                || flags.has_attachment
+                || flags.is_multi_talent
+                || flags.is_scheduled_request
+                || query_has_numeric_param(query)
+            {
+                return None;
+            }
+            let (Some(q_vec), Some(cat)) = (
+                signal.and_then(|s| s.query_vec.as_deref()),
+                catalog.as_deref(),
+            ) else {
+                return None;
+            };
+            let cands = top_catalog_candidates_for_rerank(q_vec, cat, RERANK_TOP_K);
+            let scores = call_rerank_server(resolve_rerank_port(), query, &cands)?;
+            let reranked = decide_reranked_catalog_action(
+                &scores,
+                cat,
+                RERANK_MIN_SIGMOID,
+                RERANK_MIN_MARGIN,
+            )?;
+            if mode == RerankMode::Shadow {
+                if let Some(top) = scores.first() {
+                    eprintln!(
+                        "[rerank:shadow] top={} sig={:.3} logit={:.3} decision={:?}",
+                        top.id, top.sigmoid, top.logit, reranked
+                    );
+                }
+                return None;
+            }
+            match reranked {
+                SemanticDecision::CatalogAction { action_id, title } => {
+                    let msg = execute_catalog_action(home_dir, &action_id, Some(&title)).ok()?;
+                    Some(finalize_response(
+                        t0,
+                        2,
+                        "Stufe 2: Balo Reranker (mmarco-Q8_0, 0 LLM-Tokens)",
+                        show_telemetry,
+                        "agent_response",
+                        msg,
+                        Vec::new(),
+                        Vec::new(),
+                        None,
+                        None,
+                        has_undo,
+                        focused_app_id,
+                    ))
+                }
+                SemanticDecision::CatalogAmbiguous {
+                    a_id,
+                    a_title,
+                    b_id,
+                    b_title,
+                } if !flags.skip_ambiguity_stages => {
+                    let ab_options = vec![
+                        AbChoiceOption {
+                            slot: "A".to_string(),
+                            talent_id: format!("catalog:{}", a_id),
+                            label: a_title,
+                            execute_query: query.to_string(),
+                        },
+                        AbChoiceOption {
+                            slot: "B".to_string(),
+                            talent_id: format!("catalog:{}", b_id),
+                            label: b_title,
+                            execute_query: query.to_string(),
+                        },
+                    ];
+                    Some(finalize_response(
+                        t0,
+                        2,
+                        "Stufe 2: A/B-Disambiguierung (Reranker-Patt)",
+                        show_telemetry,
+                        "agent_response",
+                        format!(
+                            "Zwei ähnliche Aktionen für »{}« — meintest du [A] oder [B]?",
+                            query
+                        ),
+                        Vec::new(),
+                        ab_options,
+                        None,
+                        None,
+                        has_undo,
+                        focused_app_id,
+                    ))
+                }
+                _ => None,
+            }
+        }
     }
 }

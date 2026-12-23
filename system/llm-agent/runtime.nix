@@ -87,7 +87,11 @@ in
   };
 
   options.balonix.agent.rerankStages = {
-    enable = lib.mkEnableOption "BalonixOS Stage-2 Cross-Encoder Reranker (CPU-only, Port 8091, ~268 MB PSS)";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "BalonixOS Stage-2 Cross-Encoder Reranker (CPU-only, Port 8091, ~270 MB PSS, startet nur wenn GGUF vorhanden ist).";
+    };
     port = lib.mkOption {
       type = lib.types.port;
       default = 8091;
@@ -234,6 +238,10 @@ in
     wantedBy = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
+    environment = lib.mkIf config.balonix.agent.rerankStages.enable {
+      BALONIX_RERANK = "on";
+      BALONIX_RERANK_PORT = toString config.balonix.agent.rerankStages.port;
+    };
     path = with pkgs; [
       bash
       coreutils
@@ -450,8 +458,12 @@ in
     wantedBy = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
+    unitConfig = {
+      ConditionPathExists = config.balonix.agent.rerankStages.modelPath;
+    };
     serviceConfig = {
-      ExecStart = "${pkgs.llama-cpp}/bin/llama-server -m ${config.balonix.agent.rerankStages.modelPath} --host 127.0.0.1 --port ${toString config.balonix.agent.rerankStages.port} --reranking --pooling rank --device none --n-gpu-layers 0 -np 1 -c 256 -b 256 -ub 256 --no-webui";
+      Environment = [ "VK_ICD_FILENAMES=/dev/null" ];
+      ExecStart = "${pkgs.llama-cpp}/bin/llama-server -m ${config.balonix.agent.rerankStages.modelPath} --host 127.0.0.1 --port ${toString config.balonix.agent.rerankStages.port} --reranking --pooling rank --device none --n-gpu-layers 0 -t 6 -np 1 -c 256 -b 256 -ub 256 --no-webui";
       Restart = "on-failure";
       RestartSec = "3s";
       NoNewPrivileges = true;

@@ -16,6 +16,7 @@
 mod catalog_index;
 mod exec;
 mod polarity;
+pub mod rerank;
 
 use crate::harness::layer4_intent::vector_head::active_verified_head;
 use crate::harness::layer4_intent::{

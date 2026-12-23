@@ -1,6 +1,6 @@
 //! Optional Stage-2 Cross-Encoder Reranker client (`balonix-rerank-server`, `:8091`).
 //!
-//! Uses pure `std::net::TcpStream` (loopback only, zero `unsafe`, zero new deps)
+//! Uses pure `std::net::TcpStream` (loopback only, safe Rust only, zero new deps)
 //! with hard real-time timeouts so high CPU load can never stall desktop routing:
 //! - Mode via `BALONIX_RERANK=off|shadow|on` (default: `off`).
 //! - Connect timeout: `25 ms`, read/write timeout: `80 ms`.

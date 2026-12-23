@@ -56,6 +56,7 @@ let
       ACCENT="89b4fa"
       ACCENT2="94e2d5"
       WRONG="f38ba8"
+      ON_WRONG="4a0e20"
       TEXT="cdd6f4"
       MUTED="a6adc8"
 
@@ -79,6 +80,7 @@ let
       ACCENT=$(hex_val "primary" "$ACCENT")
       ACCENT2=$(hex_val "tertiary" "$ACCENT2")
       WRONG=$(hex_val "error" "$WRONG")
+      ON_WRONG=$(hex_val "on_error" "$ON_WRONG")
       TEXT=$(hex_val "on_surface" "$TEXT")
       MUTED=$(hex_val "on_surface_variant" "$MUTED")
 
@@ -197,10 +199,10 @@ let
       # Screencopy & FadeIn deaktiviert, weil NVIDIA-DMABUF-Screencopy auf Niri
       # sonst Streifen-Artefakte erzeugt.
       #
-      # Abstandslogik (Gesetz der Nähe: Außenabstand ≥ 4 × Innenabstand):
-      #   Gruppe 1 (Zeit):   Zeit (+104) · 20px · Datum (+32)
-      #   Zäsur:             ~94px Weißraum
-      #   Gruppe 2 (Unlock): Name (-76)  · 16px · Feld  (-122, H=48, R=18)
+      # Abstandslogik in echten Pango-96-DPI-Punkten (Gesetz der Nähe: Zäsur > 4 × Innenabstand):
+      #   Gruppe 1 (Zeit):   96pt (+116, Ink +163.5..+70.5) · 21.5px · 13pt (+42, Ink +49..+33)
+      #   Zäsur:             91px Weißraum
+      #   Gruppe 2 (Unlock): 12pt (-64, Ink -58..-71)       · 17px   · Feld (-112, 320×48, R=18)
       #   Fuß-Signet:        Logo (bottom +32, 36px)
       CONF="$RUNTIME_DIR/balonix-hyprlock.conf"
       umask 077
@@ -208,7 +210,6 @@ let
       general {
           hide_cursor = true
           ignore_empty_input = true
-          grace = 0
           disable_screencopy = true
           screencopy_mode = 1
       }
@@ -224,10 +225,10 @@ let
           monitor =
           text = \$TIME
           color = rgb($TEXT)
-          font_size = 128
+          font_size = 96
           font_family = Geist SemiBold
           shadow_passes = 0
-          position = 0, 104
+          position = 0, 116
           halign = center
           valign = center
       }
@@ -236,10 +237,10 @@ let
           monitor =
           text = cmd[update:60000] date "+%A, %-d. %B"
           color = rgb($MUTED)
-          font_size = 16
+          font_size = 13
           font_family = Geist Medium
           shadow_passes = 0
-          position = 0, 32
+          position = 0, 42
           halign = center
           valign = center
       }
@@ -249,10 +250,10 @@ let
           monitor =
           text = $SAFE_USER
           color = rgb($TEXT)
-          font_size = 15
+          font_size = 12
           font_family = Geist Medium
           shadow_passes = 0
-          position = 0, -76
+          position = 0, -64
           halign = center
           valign = center
       }
@@ -277,10 +278,10 @@ let
           fade_on_empty = false
           hide_input = false
           font_family = Geist
-          placeholder_text = <span foreground="##$MUTED">Passwort</span>
-          fail_text = <span foreground="##$WRONG">Falsches Passwort  (\$ATTEMPTS)</span>
+          placeholder_text = <span size="11pt" foreground="##$MUTED">Passwort</span>
+          fail_text = <span size="11pt" foreground="##$ON_WRONG">Falsches Passwort  (\$ATTEMPTS)</span>
           shadow_passes = 0
-          position = 0, -122
+          position = 0, -112
           halign = center
           valign = center
       }

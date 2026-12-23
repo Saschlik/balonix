@@ -89,6 +89,53 @@ pub(in crate::harness::layer4_scheduler) fn execute_catalog_action(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn catalog_ambiguous_response(
+    t0: Instant,
+    stage_num: u8,
+    stage_label: &str,
+    query: &str,
+    a_id: String,
+    a_title: String,
+    b_id: String,
+    b_title: String,
+    show_telemetry: bool,
+    has_undo: bool,
+    focused_app_id: Option<String>,
+) -> HarnessRouteResponse {
+    let ab_options = vec![
+        AbChoiceOption {
+            slot: "A".to_string(),
+            talent_id: format!("catalog:{}", a_id),
+            label: a_title,
+            execute_query: query.to_string(),
+        },
+        AbChoiceOption {
+            slot: "B".to_string(),
+            talent_id: format!("catalog:{}", b_id),
+            label: b_title,
+            execute_query: query.to_string(),
+        },
+    ];
+    finalize_response(
+        t0,
+        stage_num,
+        stage_label,
+        show_telemetry,
+        "agent_response",
+        format!(
+            "Zwei ähnliche System-Aktionen für »{}« — meintest du [A] oder [B]? (Deine Wahl wird dauerhaft gelernt)",
+            query
+        ),
+        Vec::new(),
+        ab_options,
+        None,
+        None,
+        has_undo,
+        focused_app_id,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
 fn execute_vector_os_decision(
     t0: Instant,
     query: &str,
@@ -252,39 +299,19 @@ pub(in crate::harness::layer4_scheduler) fn try_execute_semantic_stage1(
             a_title,
             b_id,
             b_title,
-        } => {
-            let ab_options = vec![
-                AbChoiceOption {
-                    slot: "A".to_string(),
-                    talent_id: format!("catalog:{}", a_id),
-                    label: a_title,
-                    execute_query: query.to_string(),
-                },
-                AbChoiceOption {
-                    slot: "B".to_string(),
-                    talent_id: format!("catalog:{}", b_id),
-                    label: b_title,
-                    execute_query: query.to_string(),
-                },
-            ];
-            Some(finalize_response(
-                t0,
-                1,
-                "Stufe 1: A/B-Disambiguierung (Katalog-Patt)",
-                show_telemetry,
-                "agent_response",
-                format!(
-                    "Zwei ähnliche System-Aktionen für »{}« — meintest du [A] oder [B]? (Deine Wahl wird dauerhaft gelernt)",
-                    query
-                ),
-                Vec::new(),
-                ab_options,
-                None,
-                None,
-                has_undo,
-                focused_app_id,
-            ))
-        }
+        } => Some(catalog_ambiguous_response(
+            t0,
+            1,
+            "Stufe 1: A/B-Disambiguierung (Katalog-Patt)",
+            query,
+            a_id,
+            a_title,
+            b_id,
+            b_title,
+            show_telemetry,
+            has_undo,
+            focused_app_id,
+        )),
         d @ (SemanticDecision::VectorOsAction { .. }
         | SemanticDecision::VectorOsAmbiguous { .. }) => execute_vector_os_decision(
             t0,
@@ -570,39 +597,19 @@ pub(in crate::harness::layer4_scheduler) fn try_execute_semantic_stage1(
                     a_title,
                     b_id,
                     b_title,
-                } if !flags.skip_ambiguity_stages => {
-                    let ab_options = vec![
-                        AbChoiceOption {
-                            slot: "A".to_string(),
-                            talent_id: format!("catalog:{}", a_id),
-                            label: a_title,
-                            execute_query: query.to_string(),
-                        },
-                        AbChoiceOption {
-                            slot: "B".to_string(),
-                            talent_id: format!("catalog:{}", b_id),
-                            label: b_title,
-                            execute_query: query.to_string(),
-                        },
-                    ];
-                    Some(finalize_response(
-                        t0,
-                        2,
-                        "Stufe 2: A/B-Disambiguierung (Reranker-Patt)",
-                        show_telemetry,
-                        "agent_response",
-                        format!(
-                            "Zwei ähnliche Aktionen für »{}« — meintest du [A] oder [B]?",
-                            query
-                        ),
-                        Vec::new(),
-                        ab_options,
-                        None,
-                        None,
-                        has_undo,
-                        focused_app_id,
-                    ))
-                }
+                } if !flags.skip_ambiguity_stages => Some(catalog_ambiguous_response(
+                    t0,
+                    2,
+                    "Stufe 2: A/B-Disambiguierung (Reranker-Patt)",
+                    query,
+                    a_id,
+                    a_title,
+                    b_id,
+                    b_title,
+                    show_telemetry,
+                    has_undo,
+                    focused_app_id,
+                )),
                 _ => None,
             }
         }

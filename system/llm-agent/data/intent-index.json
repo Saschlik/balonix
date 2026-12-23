@@ -1,10 +1,10 @@
 {
  "version": 2,
  "dim": 768,
- "count": 1085,
+ "count": 1093,
  "source": "state/generated/catalog.json",
- "catalog_sha256": "03cd133686a21a4eb1cba578d5eae7afca242ea20b673546ec65cb52ad775cd6",
- "bin_sha256": "b00e63384914591fc562097d665bc82f709104c261757ca2571d523ff5e91b63",
+ "catalog_sha256": "d58bb05569c03eec86650a74acbd7c81fcbb48acdb5d35b757df87cc48d36a2d",
+ "bin_sha256": "f048e6f79871ba0a4e741b8638e9b843abbded7ef27415e650d2cdcd25dee8b4",
  "items": [
   {
    "id": "ai_add_index_folder",
@@ -520,11 +520,11 @@
   },
   {
    "id": "apps_nix_search",
-   "text": "Pakete suchen"
+   "text": "Nix-Pakete suchen"
   },
   {
    "id": "apps_nix_search",
-   "text": "Search packages"
+   "text": "Search Nix packages"
   },
   {
    "id": "apps_nix_search",
@@ -3541,6 +3541,38 @@
   {
    "id": "open_config",
    "text": "einstellungsdatei öffnen"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "Nix Shelf öffnen"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "Open Nix Shelf"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "misc open"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "app store"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "nix shelf"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "software store"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "paket store"
+  },
+  {
+   "id": "open_nix_shelf",
+   "text": "apps entdecken"
   },
   {
    "id": "open_onboarding",
